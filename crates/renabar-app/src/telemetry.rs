@@ -34,7 +34,7 @@ pub fn spawn(proxy: EventLoopProxy<Msg>) {
 fn run_loop(proxy: EventLoopProxy<Msg>) {
     let mut last = DeviceSnapshot::default();
     loop {
-        let mut snap = collect_fast();
+        let mut snap = collect_fast(last.agenda.clone());
         send_if_changed(&proxy, &mut last, &snap);
         let ag_raw = run_cmd("osascript", &["-l", "JavaScript", "-e", AGENDA_JXA]).unwrap_or_default();
         snap.agenda = parse_agenda(&ag_raw);
@@ -52,7 +52,7 @@ fn send_if_changed(proxy: &EventLoopProxy<Msg>, last: &mut DeviceSnapshot, snap:
 }
 
 #[cfg(target_os = "macos")]
-fn collect_fast() -> DeviceSnapshot {
+fn collect_fast(agenda: Vec<AgendaItem>) -> DeviceSnapshot {
     let stats = SystemStats {
         battery_pct: run_cmd("pmset", &["-g", "batt"]).as_deref().and_then(parse_battery),
         cpu_pct: read_cpu_pct(),
@@ -60,12 +60,7 @@ fn collect_fast() -> DeviceSnapshot {
         disk_pct: run_cmd("df", &["-k", "/"]).as_deref().and_then(parse_disk).unwrap_or(0),
     };
     let bt_raw = run_cmd("ioreg", &["-r", "-l", "-n", "AppleDeviceManagementHIDEventService"]).unwrap_or_default();
-    DeviceSnapshot { stats, bluetooth: parse_bt_ioreg(&bt_raw), agenda: last_empty_agenda() }
-}
-
-#[cfg(target_os = "macos")]
-fn last_empty_agenda() -> Vec<AgendaItem> {
-    Vec::new()
+    DeviceSnapshot { stats, bluetooth: parse_bt_ioreg(&bt_raw), agenda }
 }
 
 fn run_cmd(prog: &str, args: &[&str]) -> Option<String> {
