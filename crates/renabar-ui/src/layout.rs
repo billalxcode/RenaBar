@@ -30,6 +30,7 @@ fn button(id: ActionId, label: &str, x: f32, y: f32, w: f32, h: f32, accent: boo
 fn compact_frame(state: &State) -> ViewFrame {
     let mut frame = empty_frame(PanelSize::COMPACT, Mode::Compact);
     frame.morph = 0.0;
+    frame.appearance = state.appearance;
     frame.title = compact_title(state);
     frame.playing = state.track.playing;
     frame.buttons.push(button(ActionId::Toggle, "", 0.0, 0.0, COMPACT_W, COMPACT_H, false));
@@ -49,6 +50,7 @@ fn compact_title(state: &State) -> String {
 fn expanded_frame(state: &State) -> ViewFrame {
     let mut frame = empty_frame(PanelSize::EXPANDED, Mode::Expanded);
     frame.morph = 1.0;
+    frame.appearance = state.appearance;
     frame.title = "RenaBar".into();
     frame.status = state.status.clone();
     fill_carousel(&mut frame, state);

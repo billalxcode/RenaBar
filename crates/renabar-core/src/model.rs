@@ -1,4 +1,11 @@
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Appearance {
+    #[default]
+    Dark,
+    Light,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum Mode {
     #[default]
     Compact,
@@ -94,6 +101,7 @@ pub enum Msg {
     MediaResult(String),
     TrackResult(Track),
     TelemetryResult(DeviceSnapshot),
+    AppearanceChanged(Appearance),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

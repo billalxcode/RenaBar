@@ -1,4 +1,38 @@
+use super::theme::{BLUE, Rgb};
 use tiny_skia::{IntSize, Pixmap};
+
+pub fn dominant_accent(pm: &Pixmap, dark_bg: bool) -> Rgb {
+    let (mut r_sum, mut g_sum, mut b_sum, mut count) = (0u64, 0u64, 0u64, 0u64);
+    for px in pm.pixels().iter().step_by(4) {
+        let (r, g, b, a) = (px.red(), px.green(), px.blue(), px.alpha());
+        if a > 128 && is_vibrant(r, g, b) {
+            (r_sum, g_sum, b_sum, count) = (r_sum + r as u64, g_sum + g as u64, b_sum + b as u64, count + 1);
+        }
+    }
+    if count == 0 {
+        return BLUE;
+    }
+    tune_contrast(((r_sum / count) as u8, (g_sum / count) as u8, (b_sum / count) as u8), dark_bg)
+}
+
+fn is_vibrant(r: u8, g: u8, b: u8) -> bool {
+    let max = r.max(g).max(b);
+    let min = r.min(g).min(b);
+    max > 45 && (max - min) > 25
+}
+
+fn tune_contrast((r, g, b): Rgb, dark_bg: bool) -> Rgb {
+    if dark_bg {
+        let boost = (140.0 / (r.max(g).max(b).max(1) as f32)).max(1.0);
+        return (
+            (r as f32 * boost).min(255.0) as u8,
+            (g as f32 * boost).min(255.0) as u8,
+            (b as f32 * boost).min(255.0) as u8,
+        );
+    }
+    let scale = (150.0 / (r.max(g).max(b).max(1) as f32)).min(1.0);
+    ((r as f32 * scale) as u8, (g as f32 * scale) as u8, (b as f32 * scale) as u8)
+}
 
 #[cfg(target_os = "macos")]
 pub fn decode_artwork(bytes: &[u8]) -> Option<Pixmap> {

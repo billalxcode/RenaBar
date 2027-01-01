@@ -33,6 +33,53 @@ pub const ROW_CY: f32 = 102.0;
 pub type Rgb = (u8, u8, u8);
 pub type Rgba = (u8, u8, u8, u8);
 
+#[derive(Clone, Copy)]
+pub struct ThemePalette {
+    pub bg: Rgb,
+    pub surface: Rgb,
+    pub surface_2: Rgb,
+    pub border: Rgb,
+    pub ink: Rgb,
+    pub sub: Rgb,
+    pub accent: Rgb,
+    pub ok: Rgb,
+}
+
+impl ThemePalette {
+    pub fn for_appearance(app: renabar_core::Appearance) -> Self {
+        match app {
+            renabar_core::Appearance::Dark => Self::dark(),
+            renabar_core::Appearance::Light => Self::light(),
+        }
+    }
+
+    pub const fn dark() -> Self {
+        Self {
+            bg: (6, 6, 8),
+            surface: PANEL,
+            surface_2: PANEL_2,
+            border: TRACK,
+            ink: INK,
+            sub: SUB,
+            accent: BLUE,
+            ok: GREEN,
+        }
+    }
+
+    pub const fn light() -> Self {
+        Self {
+            bg: (245, 245, 247),
+            surface: (229, 229, 234),
+            surface_2: (212, 212, 218),
+            border: (199, 199, 204),
+            ink: (28, 28, 30),
+            sub: (88, 88, 96),
+            accent: (0, 108, 224),
+            ok: (28, 150, 62),
+        }
+    }
+}
+
 pub const BLACK: Rgb = (0, 0, 0);
 pub const INK: Rgb = (255, 255, 255);
 pub const SUB: Rgb = (152, 152, 160);

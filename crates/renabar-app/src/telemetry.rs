@@ -1,4 +1,4 @@
-use renabar_core::{AgendaItem, BtDevice, DeviceSnapshot, Msg, SystemStats};
+use renabar_core::{AgendaItem, Appearance, BtDevice, DeviceSnapshot, Msg, SystemStats};
 use std::process::Command;
 use std::time::Duration;
 use tao::event_loop::EventLoopProxy;
@@ -33,13 +33,25 @@ pub fn spawn(proxy: EventLoopProxy<Msg>) {
 #[cfg(target_os = "macos")]
 fn run_loop(proxy: EventLoopProxy<Msg>) {
     let mut last = DeviceSnapshot::default();
+    let mut last_app = Appearance::Dark;
     loop {
+        sync_appearance(&proxy, &mut last_app);
         let mut snap = collect_fast(last.agenda.clone());
         send_if_changed(&proxy, &mut last, &snap);
         let ag_raw = run_cmd("osascript", &["-l", "JavaScript", "-e", AGENDA_JXA]).unwrap_or_default();
         snap.agenda = parse_agenda(&ag_raw);
         send_if_changed(&proxy, &mut last, &snap);
         std::thread::sleep(TELEMETRY_INTERVAL);
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn sync_appearance(proxy: &EventLoopProxy<Msg>, last_app: &mut Appearance) {
+    let is_dark = run_cmd("defaults", &["read", "-g", "AppleInterfaceStyle"]).is_some_and(|s| s.trim() == "Dark");
+    let next = if is_dark { Appearance::Dark } else { Appearance::Light };
+    if next != *last_app {
+        *last_app = next;
+        let _ = proxy.send_event(Msg::AppearanceChanged(next));
     }
 }
 

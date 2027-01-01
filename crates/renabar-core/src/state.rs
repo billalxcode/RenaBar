@@ -1,7 +1,8 @@
-use crate::model::{CustomWidget, DeviceSnapshot, Intent, MediaAction, Mode, Msg, Note, PanelSize, Track};
+use crate::model::{Appearance, CustomWidget, DeviceSnapshot, Intent, MediaAction, Mode, Msg, Note, PanelSize, Track};
 
 pub struct State {
     pub mode: Mode,
+    pub appearance: Appearance,
     pub page: usize,
     pub page_count: usize,
     pub notes: Vec<Note>,
@@ -15,6 +16,7 @@ impl Default for State {
     fn default() -> Self {
         Self {
             mode: Mode::Compact,
+            appearance: Appearance::Dark,
             page: 0,
             page_count: 5,
             notes: Vec::new(),
@@ -48,16 +50,19 @@ impl State {
     fn update_rest(&mut self, msg: Msg) -> Intent {
         match msg {
             Msg::NextPage => self.on_page(if self.page + 1 < self.page_count { self.page + 1 } else { 0 }),
-            Msg::PrevPage => {
-                self.on_page(if self.page > 0 { self.page - 1 } else { self.page_count.saturating_sub(1) })
-            }
+            Msg::PrevPage => self.on_page(self.prev_page_idx()),
             Msg::SelectPage(idx) => self.on_page(idx),
             Msg::Media(action) => self.on_media(action),
             Msg::MediaResult(text) => self.on_media_result(text),
             Msg::TrackResult(track) => self.on_track_result(track),
             Msg::TelemetryResult(snap) => self.on_telemetry(snap),
+            Msg::AppearanceChanged(app) => self.on_appearance(app),
             _ => Intent::None,
         }
+    }
+
+    fn prev_page_idx(&self) -> usize {
+        if self.page > 0 { self.page - 1 } else { self.page_count.saturating_sub(1) }
     }
 
     fn on_page(&mut self, idx: usize) -> Intent {
@@ -132,6 +137,11 @@ impl State {
 
     fn on_telemetry(&mut self, snap: DeviceSnapshot) -> Intent {
         self.telemetry = snap;
+        Intent::None
+    }
+
+    fn on_appearance(&mut self, app: Appearance) -> Intent {
+        self.appearance = app;
         Intent::None
     }
 

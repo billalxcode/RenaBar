@@ -1,4 +1,4 @@
-use renabar_core::{CustomWidget, DeviceSnapshot, MediaAction, Mode, PanelSize};
+use renabar_core::{Appearance, CustomWidget, DeviceSnapshot, MediaAction, Mode, PanelSize};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -47,6 +47,7 @@ pub struct ButtonSpec {
 pub struct ViewFrame {
     pub size: PanelSize,
     pub mode: Mode,
+    pub appearance: Appearance,
     pub title: String,
     pub note_source: String,
     pub note_title: String,
