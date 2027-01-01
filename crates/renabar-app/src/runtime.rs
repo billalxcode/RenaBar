@@ -9,6 +9,7 @@ use tao::dpi::PhysicalPosition;
 use tao::event::{ElementState, Event, KeyEvent, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoop, EventLoopBuilder, EventLoopWindowTarget};
 use tao::keyboard::KeyCode;
+use tao::window::CursorIcon;
 
 const FRAME_MS: Duration = Duration::from_millis(16);
 const EQ_MS: Duration = Duration::from_millis(66);
@@ -93,11 +94,21 @@ struct SwipeState {
     progress: f32,
     last_tick: Instant,
     accum_x: f32,
+    drag_start_x: Option<f64>,
+    drag_swiped: bool,
 }
 
 impl SwipeState {
     fn new() -> Self {
-        Self { prev: 0, current: 0, progress: 1.0, last_tick: Instant::now(), accum_x: 0.0 }
+        Self {
+            prev: 0,
+            current: 0,
+            progress: 1.0,
+            last_tick: Instant::now(),
+            accum_x: 0.0,
+            drag_start_x: None,
+            drag_swiped: false,
+        }
     }
 
     fn sync_page(&mut self, next: usize) {
@@ -172,11 +183,11 @@ impl Runtime {
         match event {
             WindowEvent::CloseRequested => *control = ControlFlow::Exit,
             WindowEvent::Resized(size) => self.on_resize(size.width, size.height),
-            WindowEvent::CursorMoved { position, .. } => self.cursor = position,
+            WindowEvent::CursorMoved { position, .. } => self.on_cursor_moved(position),
             WindowEvent::CursorEntered { .. } => self.peek.hovered = true,
             WindowEvent::CursorLeft { .. } => self.on_cursor_left(),
             WindowEvent::MouseWheel { delta, phase, .. } => self.on_wheel(delta, phase),
-            WindowEvent::MouseInput { state: ElementState::Pressed, button: MouseButton::Left, .. } => self.click(),
+            WindowEvent::MouseInput { state, button: MouseButton::Left, .. } => self.on_mouse_left(state),
             WindowEvent::KeyboardInput { event, .. } => self.key(&event),
             _ => {}
         }
@@ -187,8 +198,53 @@ impl Runtime {
         self.dirty = true;
     }
 
+    fn on_cursor_moved(&mut self, position: PhysicalPosition<f64>) {
+        self.cursor = position;
+        let Some(start_x) = self.swipe.drag_start_x else { return };
+        let dx = (position.x - start_x) / self.window.inner().scale_factor();
+        if dx <= -28.0 {
+            self.finish_drag(Msg::NextPage);
+        } else if dx >= 28.0 {
+            self.finish_drag(Msg::PrevPage);
+        }
+    }
+
+    fn finish_drag(&mut self, msg: Msg) {
+        self.swipe.drag_start_x = None;
+        self.swipe.drag_swiped = true;
+        self.window.inner().set_cursor_icon(CursorIcon::Default);
+        self.peek.clear();
+        self.apply_msg(msg);
+    }
+
+    fn on_mouse_left(&mut self, state: ElementState) {
+        if self.state.mode == Mode::Compact {
+            if state == ElementState::Pressed {
+                self.click();
+            }
+            return;
+        }
+        self.on_expanded_mouse(state);
+    }
+
+    fn on_expanded_mouse(&mut self, state: ElementState) {
+        if state == ElementState::Pressed {
+            self.swipe.drag_start_x = Some(self.cursor.x);
+            self.swipe.drag_swiped = false;
+            self.window.inner().set_cursor_icon(CursorIcon::Grabbing);
+            return;
+        }
+        self.swipe.drag_start_x = None;
+        self.window.inner().set_cursor_icon(CursorIcon::Default);
+        if !self.swipe.drag_swiped {
+            self.click();
+        }
+    }
+
     fn on_cursor_left(&mut self) {
         self.peek.hovered = false;
+        self.swipe.drag_start_x = None;
+        self.window.inner().set_cursor_icon(CursorIcon::Default);
         if self.peek.deadline.is_some() {
             self.peek.arm();
         }

@@ -88,7 +88,7 @@ fn expanded_buttons(state: &State) -> Vec<ButtonSpec> {
     let mut items = vec![button(ActionId::Collapse, "×", collapse_x, EXP_PAD_Y, CHROME_BTN, CHROME_BTN, false)];
     if state.page == 0 {
         items.extend(media_buttons(state.track.playing));
-    } else if !state.notes.is_empty() {
+    } else if state.page == 1 && !state.notes.is_empty() {
         let dismiss_x = collapse_x - 8.0 - CHROME_BTN;
         items.push(button(ActionId::DismissNote, "×", dismiss_x, EXP_PAD_Y, CHROME_BTN, CHROME_BTN, false));
     }
