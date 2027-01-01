@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
     <clipPath id="squircle">
-      <rect x="44" y="60" width="424" height="404" rx="96" ry="96"/>
+      <rect x="0" y="0" width="512" height="512" rx="116" ry="116"/>
     </clipPath>
     <linearGradient id="bg-base" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#4e24c4"/>
@@ -24,66 +24,57 @@
       <stop offset="0%" stop-color="#e3a6ff"/>
       <stop offset="100%" stop-color="#b664ff"/>
     </linearGradient>
-    <filter id="drop" x="-12%" y="-12%" width="124%" height="128%">
-      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000000" flood-opacity="0.28"/>
-    </filter>
     <filter id="bow-shadow" x="-20%" y="-20%" width="140%" height="145%">
-      <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#000000" flood-opacity="0.32"/>
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#000000" flood-opacity="0.32"/>
     </filter>
   </defs>
 
-  <g filter="url(#drop)">
-    <g clip-path="url(#squircle)">
-      <rect x="44" y="60" width="424" height="404" fill="url(#bg-base)"/>
-      <path d="M44,242 C160,248 310,290 468,376 L468,464 L44,464 Z" fill="#3a179e" opacity="0.88"/>
-      <path d="M44,120 C165,160 280,210 468,310 L468,60 L44,60 Z" fill="url(#wave-1)" opacity="0.92"/>
-      <path d="M260,60 C335,140 400,205 468,240 L468,60 Z" fill="url(#wave-2)" opacity="0.9"/>
+  <g clip-path="url(#squircle)">
+    <rect x="0" y="0" width="512" height="512" fill="url(#bg-base)"/>
+    <path d="M0,232 C140,238 320,290 512,396 L512,512 L0,512 Z" fill="#3a179e" opacity="0.88"/>
+    <path d="M0,76 C145,125 285,188 512,316 L512,0 L0,0 Z" fill="url(#wave-1)" opacity="0.92"/>
+    <path d="M260,0 C350,100 430,180 512,226 L512,0 Z" fill="url(#wave-2)" opacity="0.9"/>
 
-      <!-- Notch with concave top ears -->
-      <path d="M60,60
-               L452,60
-               Q410,60 410,104
-               L410,206
-               Q410,248 368,248
-               L144,248
-               Q102,248 102,206
-               L102,104
-               Q102,60 60,60 Z"
-            fill="url(#notch-grad)"/>
+    <!-- Notch with concave top ears -->
+    <path d="M20,0
+             L492,0
+             Q442,0 442,54
+             L442,186
+             Q442,238 390,238
+             L122,238
+             Q70,238 70,186
+             L70,54
+             Q70,0 20,0 Z"
+          fill="url(#notch-grad)"/>
 
-      <!-- Left eye (pill) + eyelashes -->
-      <rect x="190" y="148" width="22" height="46" rx="11" fill="#fdf6ff"/>
-      <path d="M174,158 C166,158 159,154 155,148" fill="none" stroke="#fdf6ff" stroke-width="6.5" stroke-linecap="round"/>
-      <path d="M174,171 C166,172 158,170 154,166" fill="none" stroke="#fdf6ff" stroke-width="6.5" stroke-linecap="round"/>
+    <!-- Left eye (pill) + eyelashes -->
+    <rect x="176" y="112" width="26" height="56" rx="13" fill="#fdf6ff"/>
+    <path d="M156,124 C146,124 138,119 133,112" fill="none" stroke="#fdf6ff" stroke-width="8" stroke-linecap="round"/>
+    <path d="M156,140 C146,141 137,139 132,134" fill="none" stroke="#fdf6ff" stroke-width="8" stroke-linecap="round"/>
 
-      <!-- Right eye (pill) + eyelashes -->
-      <rect x="300" y="148" width="22" height="46" rx="11" fill="#fdf6ff"/>
-      <path d="M338,158 C346,158 353,154 357,148" fill="none" stroke="#fdf6ff" stroke-width="6.5" stroke-linecap="round"/>
-      <path d="M338,171 C346,172 354,170 358,166" fill="none" stroke="#fdf6ff" stroke-width="6.5" stroke-linecap="round"/>
+    <!-- Right eye (pill) + eyelashes -->
+    <rect x="310" y="112" width="26" height="56" rx="13" fill="#fdf6ff"/>
+    <path d="M356,124 C366,124 374,119 379,112" fill="none" stroke="#fdf6ff" stroke-width="8" stroke-linecap="round"/>
+    <path d="M356,140 C366,141 375,139 380,134" fill="none" stroke="#fdf6ff" stroke-width="8" stroke-linecap="round"/>
 
-      <!-- Cute small U smile -->
-      <path d="M236,204 Q256,222 276,204" fill="none" stroke="#fdf6ff" stroke-width="9" stroke-linecap="round"/>
+    <!-- Cute small U smile -->
+    <path d="M232,182 Q256,204 280,182" fill="none" stroke="#fdf6ff" stroke-width="11" stroke-linecap="round"/>
 
-      <!-- Blush marks -->
-      <g stroke="#b874ff" stroke-width="7.5" stroke-linecap="round">
-        <line x1="150" y1="214" x2="158" y2="206"/>
-        <line x1="168" y1="214" x2="176" y2="206"/>
-        <line x1="336" y1="214" x2="344" y2="206"/>
-        <line x1="354" y1="214" x2="362" y2="206"/>
-      </g>
+    <!-- Blush marks -->
+    <g stroke="#b874ff" stroke-width="9" stroke-linecap="round">
+      <line x1="128" y1="194" x2="138" y2="184"/>
+      <line x1="150" y1="194" x2="160" y2="184"/>
+      <line x1="352" y1="194" x2="362" y2="184"/>
+      <line x1="374" y1="194" x2="384" y2="184"/>
     </g>
   </g>
 
   <!-- Purple ribbon bow on top-right corner -->
-  <g transform="translate(398, 108) rotate(32)" filter="url(#bow-shadow)">
-    <!-- Left wing -->
-    <path d="M-8,-6 C-34,-34 -68,-28 -68,0 C-68,28 -34,34 -8,6 Z" fill="url(#bow-grad)"/>
-    <!-- Right wing -->
-    <path d="M8,-6 C34,-34 68,-28 68,0 C68,28 34,34 8,6 Z" fill="url(#bow-grad)"/>
-    <!-- Inner folds -->
-    <path d="M-12,-2 C-28,-12 -40,-8 -42,0 C-40,8 -28,12 -12,2 Z" fill="#8938e8" opacity="0.48"/>
-    <path d="M12,-2 C28,-12 40,-8 42,0 C40,8 28,12 12,2 Z" fill="#8938e8" opacity="0.48"/>
-    <!-- Center knot -->
-    <circle cx="0" cy="0" r="16" fill="#ca7eff" stroke="#7d2ee0" stroke-width="2.5"/>
+  <g transform="translate(430, 62) rotate(32)" filter="url(#bow-shadow)">
+    <path d="M-8,-6 C-36,-36 -74,-30 -74,0 C-74,30 -36,36 -8,6 Z" fill="url(#bow-grad)"/>
+    <path d="M8,-6 C36,-36 74,-30 74,0 C74,30 36,36 8,6 Z" fill="url(#bow-grad)"/>
+    <path d="M-12,-2 C-30,-13 -44,-9 -46,0 C-44,9 -30,13 -12,2 Z" fill="#8938e8" opacity="0.48"/>
+    <path d="M12,-2 C30,-13 44,-9 46,0 C44,9 30,13 12,2 Z" fill="#8938e8" opacity="0.48"/>
+    <circle cx="0" cy="0" r="17" fill="#ca7eff" stroke="#7d2ee0" stroke-width="2.5"/>
   </g>
 </svg>
