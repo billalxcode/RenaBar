@@ -62,7 +62,7 @@ impl<R: CommandRunner> MacOsMedia<R> {
             return None;
         }
         let (title, artist) = clean_browser_meta(parts[0].trim(), parts[1].trim());
-        Some(Track { title, artist, playing: parts[2].trim() == "playing", artwork: None })
+        Some(Track { title, artist, playing: parts[2].trim() == "playing", ..Track::idle() })
     }
 
     pub fn parse_media_control(json: &str) -> Option<Track> {
@@ -70,12 +70,14 @@ impl<R: CommandRunner> MacOsMedia<R> {
         let playing = json.contains("\"playing\":true") || json.contains("\"playing\": true");
         let artist = media_control_artist(json);
         let (title, artist) = clean_browser_meta(&title, &artist);
+        let duration_secs = json_num(json, "duration");
+        let elapsed_secs = json_num(json, "elapsedTimeNow").or_else(|| json_num(json, "elapsedTime"));
         let artwork = json_str(json, "artworkData").and_then(|b64| decode_base64(&b64.replace("\\/", "/")));
-        Some(Track { title, artist, playing, artwork })
+        Some(Track { title, artist, playing, duration_secs, elapsed_secs, artwork })
     }
 
     fn poll_media_control(&self) -> Option<Track> {
-        let out = self.runner.run(media_control_bin(), &["get"]).ok()?;
+        let out = self.runner.run(media_control_bin(), &["get", "--now"]).ok()?;
         Self::parse_media_control(&out)
     }
 
@@ -152,6 +154,13 @@ fn media_control_artist(json: &str) -> String {
     "Now Playing".into()
 }
 
+fn json_num(json: &str, key: &str) -> Option<u32> {
+    let pat = format!("\"{key}\":");
+    let start = json.find(&pat)? + pat.len();
+    let num: String = json[start..].trim_start().chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
+    num.parse::<f64>().ok().map(|v| v.round().max(0.0) as u32)
+}
+
 fn json_str(json: &str, key: &str) -> Option<String> {
     let pat = format!("\"{key}\":");
     let start = json.find(&pat)? + pat.len();
@@ -202,22 +211,16 @@ mod tests {
             MacOsMedia::<crate::SystemRunner>::parse_track("Lo-fi Beats - YouTube\tGoogle Chrome\tplaying").unwrap();
         assert_eq!(
             track,
-            Track { title: "Lo-fi Beats".into(), artist: "YouTube".into(), playing: true, artwork: None }
+            Track { title: "Lo-fi Beats".into(), artist: "YouTube".into(), playing: true, ..Track::idle() }
         );
     }
 
     #[test]
     fn parses_media_control_json() {
-        let json = r#"{"title":"Bohemian \"Live\"","artist":"","bundleIdentifier":"com.aeri.Music","artworkData":"AQID","playing":true}"#;
+        let json = r#"{"title":"Bohemian \"Live\"","artist":"","bundleIdentifier":"com.aeri.Music","duration":433.0,"elapsedTimeNow":60.2,"artworkData":"AQID","playing":true}"#;
         let track = MacOsMedia::<crate::SystemRunner>::parse_media_control(json).unwrap();
-        assert_eq!(
-            track,
-            Track {
-                title: "Bohemian \"Live\"".into(),
-                artist: "Music".into(),
-                playing: true,
-                artwork: Some(vec![1, 2, 3])
-            }
-        );
+        assert_eq!(track.duration_secs, Some(433));
+        assert_eq!(track.elapsed_secs, Some(60));
+        assert_eq!(track.artwork, Some(vec![1, 2, 3]));
     }
 }

@@ -56,6 +56,8 @@ pub struct ViewFrame {
     pub track_line: String,
     pub status: String,
     pub playing: bool,
+    pub duration_secs: Option<u32>,
+    pub elapsed_secs: Option<u32>,
     pub artwork: Option<Vec<u8>>,
     pub morph: f32,
     pub eq_phase: f32,

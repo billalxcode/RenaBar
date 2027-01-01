@@ -24,12 +24,21 @@ pub struct Track {
     pub title: String,
     pub artist: String,
     pub playing: bool,
+    pub duration_secs: Option<u32>,
+    pub elapsed_secs: Option<u32>,
     pub artwork: Option<Vec<u8>>,
 }
 
 impl Track {
     pub fn idle() -> Self {
-        Self { title: "Nothing playing".into(), artist: "No active player".into(), playing: false, artwork: None }
+        Self {
+            title: "Nothing playing".into(),
+            artist: "No active player".into(),
+            playing: false,
+            duration_secs: None,
+            elapsed_secs: None,
+            artwork: None,
+        }
     }
 }
 
@@ -101,5 +110,5 @@ pub struct PanelSize {
 
 impl PanelSize {
     pub const COMPACT: Self = Self { width: 220, height: 36 };
-    pub const EXPANDED: Self = Self { width: 400, height: 168 };
+    pub const EXPANDED: Self = Self { width: 400, height: 148 };
 }

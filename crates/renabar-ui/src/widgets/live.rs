@@ -1,7 +1,7 @@
 //! Live RenaBar island painted with the reference widget kit.
 
 use super::canvas::Canvas;
-use super::components::{dots, icon_tile};
+use super::components::{dots, icon_tile, progress_bar};
 use super::icons;
 use super::theme::*;
 use crate::port::{ActionId, ButtonSpec, ViewFrame};
@@ -136,30 +136,45 @@ fn paint_chrome(c: &mut Canvas, f: &ViewFrame) {
 fn paint_media_page(c: &mut Canvas, f: &ViewFrame) {
     paint_media_tile(c, f);
     paint_media_meta(c, f);
-    let status_w = EXP_W - EXP_PAD_X * 2.0 - MEDIA_SM * 2.0 - MEDIA_LG - EXP_GAP * 3.0;
-    c.text_fit(&f.status, EXP_PAD_X, ROW_CY - 6.0, 11.5, SUB, status_w);
+    paint_media_progress(c, f);
 }
 
 fn paint_media_tile(c: &mut Canvas, f: &ViewFrame) {
     if let Some(pm) = f.artwork.as_deref().and_then(super::artwork::decode_artwork) {
-        c.draw_pixmap_rounded(&pm, EXP_PAD_X, EXP_PAD_Y, TILE_SIZE, TILE_SIZE, 12.0);
+        c.draw_pixmap_rounded(&pm, EXP_PAD_X, EXP_PAD_Y, ART_SIZE, ART_SIZE, 16.0);
         return;
     }
-    let (cx, cy) = (EXP_PAD_X + TILE_SIZE / 2.0, EXP_PAD_Y + TILE_SIZE / 2.0);
-    icon_tile(c, EXP_PAD_X, EXP_PAD_Y, TILE_SIZE, if f.playing { GREEN } else { BLUE });
+    let (cx, cy) = (EXP_PAD_X + ART_SIZE / 2.0, EXP_PAD_Y + ART_SIZE / 2.0);
+    icon_tile(c, EXP_PAD_X, EXP_PAD_Y, ART_SIZE, if f.playing { GREEN } else { BLUE });
     if f.playing {
         return equalizer(c, cx, cy, f.eq_phase);
     }
-    icons::play(c, cx + 2.0, cy, 24.0, INK);
+    icons::play(c, cx + 2.0, cy, 32.0, INK);
 }
 
 fn paint_media_meta(c: &mut Canvas, f: &ViewFrame) {
-    let max_w = EXP_W - HEADER_TEXT_X - EXP_PAD_X - CHROME_BTN - EXP_GAP;
-    let (dot_col, state_lbl) = if f.playing { (GREEN, "Playing") } else { (SUB, "Idle") };
-    c.circle(HEADER_TEXT_X + 4.0, EXP_PAD_Y + 4.0, 3.5, dot_col);
-    c.text_fit(state_lbl, HEADER_TEXT_X + 13.0, EXP_PAD_Y - 2.0, 11.0, dot_col, max_w - 13.0);
-    c.text_marquee(&f.track_title, HEADER_TEXT_X, EXP_PAD_Y + 14.0, 15.0, INK, max_w, f.marquee_phase);
-    c.text_fit(&f.track_artist, HEADER_TEXT_X, EXP_PAD_Y + 36.0, 12.5, SUB, max_w);
+    let max_w = EXP_W - MEDIA_COL_X - EXP_PAD_X - CHROME_BTN - EXP_GAP;
+    c.text_marquee(&f.track_title, MEDIA_COL_X, EXP_PAD_Y + 2.0, 15.0, INK, max_w, f.marquee_phase);
+    let sub_col = if f.playing { BLUE_2 } else { SUB };
+    c.text_fit(&f.track_artist, MEDIA_COL_X, EXP_PAD_Y + 22.0, 12.5, sub_col, max_w);
+}
+
+fn paint_media_progress(c: &mut Canvas, f: &ViewFrame) {
+    let w = EXP_W - MEDIA_COL_X - EXP_PAD_X;
+    let frac = match (f.elapsed_secs, f.duration_secs) {
+        (Some(e), Some(d)) if d > 0 => (e as f32 / d as f32).clamp(0.0, 1.0),
+        _ => 0.0,
+    };
+    progress_bar(c, MEDIA_COL_X, EXP_PAD_Y + 44.0, w, 5.0, frac, INK);
+    c.text(&fmt_time(f.elapsed_secs), MEDIA_COL_X, EXP_PAD_Y + 53.0, 10.5, SUB);
+    c.text_r(&fmt_time(f.duration_secs), EXP_W - EXP_PAD_X, EXP_PAD_Y + 53.0, 10.5, SUB);
+}
+
+fn fmt_time(secs: Option<u32>) -> String {
+    match secs {
+        Some(s) => format!("{}:{:02}", s / 60, s % 60),
+        None => "--:--".into(),
+    }
 }
 
 fn paint_note_page(c: &mut Canvas, f: &ViewFrame) {

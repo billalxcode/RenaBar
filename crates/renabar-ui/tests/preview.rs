@@ -19,7 +19,7 @@ fn expanded_preview_grows_and_renders_content() {
     let mut state = State::default();
     let _ = state.update(Msg::Toggle);
     let pixmap = render_preview(&state);
-    assert_eq!((pixmap.width(), pixmap.height()), (800, 336));
+    assert_eq!((pixmap.width(), pixmap.height()), (800, 296));
     assert_eq!(alpha_at(&pixmap, 0, 0), 0);
-    assert!(alpha_at(&pixmap, 400, 168) > 0);
+    assert!(alpha_at(&pixmap, 400, 148) > 0);
 }

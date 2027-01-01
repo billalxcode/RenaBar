@@ -77,7 +77,7 @@ fn media_intent_flows_to_result_and_track() {
     let mut state = State::default();
     assert_eq!(state.update(Msg::Media(MediaAction::Toggle)), Intent::Media(MediaAction::Toggle));
     assert_eq!(state.update(Msg::MediaResult("Spotify: playpause".into())), Intent::PollTrack);
-    let track = Track { title: "Song".into(), artist: "Artist".into(), playing: true, artwork: None };
+    let track = Track { title: "Song".into(), artist: "Artist".into(), playing: true, ..Track::idle() };
     assert_eq!(state.update(Msg::TrackResult(track.clone())), Intent::None);
     assert_eq!(state.track, track);
 }

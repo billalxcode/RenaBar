@@ -71,6 +71,8 @@ fn fill_track(frame: &mut ViewFrame, state: &State) {
     frame.track_artist = state.track.artist.clone();
     frame.track_line = format!("{}, {}", state.track.title, state.track.artist);
     frame.playing = state.track.playing;
+    frame.duration_secs = state.track.duration_secs;
+    frame.elapsed_secs = state.track.elapsed_secs;
     frame.artwork = state.track.artwork.clone();
 }
 
@@ -105,9 +107,10 @@ fn dot_buttons(count: usize) -> Vec<ButtonSpec> {
 }
 
 fn media_buttons(playing: bool) -> [ButtonSpec; 3] {
-    let next_x = EXP_W - EXP_PAD_X - MEDIA_SM;
-    let tog_x = next_x - EXP_GAP - MEDIA_LG;
-    let prev_x = tog_x - EXP_GAP - MEDIA_SM;
+    let center_x = (MEDIA_COL_X + EXP_W - EXP_PAD_X) / 2.0;
+    let tog_x = center_x - MEDIA_LG / 2.0;
+    let prev_x = tog_x - 14.0 - MEDIA_SM;
+    let next_x = tog_x + MEDIA_LG + 14.0;
     let (sm_y, lg_y) = (ROW_CY - MEDIA_SM / 2.0, ROW_CY - MEDIA_LG / 2.0);
     let icon = if playing { "❚❚" } else { "▶" };
     [
