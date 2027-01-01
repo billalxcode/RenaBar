@@ -38,15 +38,14 @@ fn dismiss_note_guards_empty_queue() {
 }
 
 #[test]
-fn page_navigation_respects_bounds() {
+fn page_navigation_wraps_around() {
     let mut state = State::default();
     assert_eq!(state.update(Msg::PrevPage), Intent::None);
+    assert_eq!(state.page, 4);
+    let _ = state.update(Msg::NextPage);
     assert_eq!(state.page, 0);
     let _ = state.update(Msg::NextPage);
     assert_eq!(state.page, 1);
-    let _ = state.update(Msg::SelectPage(4));
-    let _ = state.update(Msg::NextPage);
-    assert_eq!(state.page, 4);
     let _ = state.update(Msg::SelectPage(0));
     assert_eq!(state.page, 0);
 }

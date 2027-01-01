@@ -66,6 +66,7 @@ pub struct ViewFrame {
     pub page_count: usize,
     pub prev_page: usize,
     pub swipe_progress: f32,
+    pub swipe_dir: f32,
     pub telemetry: DeviceSnapshot,
     pub custom_widgets: Vec<CustomWidget>,
     pub buttons: Vec<ButtonSpec>,

@@ -28,12 +28,21 @@ fn render_swipe(f: &ViewFrame, text: &mut TextRenderer, w: u32, h: u32) -> Pixma
     let next_pm = page_pixmap(f, f.page, text, w, h);
     let mut c = Canvas::new(text, w, h, RENDER_SCALE);
     paint_expanded_shell(&mut c, f.size.width as f32, f.size.height as f32);
-    let e = 1.0 - (1.0 - f.swipe_progress).powi(3);
-    let dir = if f.page > f.prev_page { 1.0 } else { -1.0 };
+    let (e, dir) = (1.0 - (1.0 - f.swipe_progress).powi(3), swipe_dir(f));
     c.draw_pixmap(&prev_pm, -dir * e * EXP_W, 0.0, EXP_W, EXP_H);
     c.draw_pixmap(&next_pm, dir * (1.0 - e) * EXP_W, 0.0, EXP_W, EXP_H);
     paint_chrome(&mut c, f);
     c.take()
+}
+
+fn swipe_dir(f: &ViewFrame) -> f32 {
+    if f.swipe_dir != 0.0 {
+        f.swipe_dir
+    } else if f.page > f.prev_page {
+        1.0
+    } else {
+        -1.0
+    }
 }
 
 fn page_pixmap(f: &ViewFrame, page: usize, text: &mut TextRenderer, w: u32, h: u32) -> Pixmap {

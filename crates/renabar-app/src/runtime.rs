@@ -92,6 +92,7 @@ struct SwipeState {
     prev: usize,
     current: usize,
     progress: f32,
+    dir: f32,
     last_tick: Instant,
     accum_x: f32,
     drag_start_x: Option<f64>,
@@ -104,6 +105,7 @@ impl SwipeState {
             prev: 0,
             current: 0,
             progress: 1.0,
+            dir: 1.0,
             last_tick: Instant::now(),
             accum_x: 0.0,
             drag_start_x: None,
@@ -111,8 +113,9 @@ impl SwipeState {
         }
     }
 
-    fn sync_page(&mut self, next: usize) {
+    fn sync_page(&mut self, next: usize, dir_hint: Option<f32>) {
         if next != self.current {
+            self.dir = dir_hint.unwrap_or(if next > self.current { 1.0 } else { -1.0 });
             self.prev = self.current;
             self.current = next;
             self.progress = 0.0;
@@ -362,12 +365,13 @@ impl Runtime {
     }
 
     fn apply_msg(&mut self, msg: Msg) {
+        let dir_hint = msg_dir(&msg);
         if matches!(msg, Msg::PushNote(_)) {
             self.peek.arm();
             let _ = self.state.update(Msg::SelectPage(1));
         }
         let intent = self.state.update(msg);
-        self.swipe.sync_page(self.state.page);
+        self.swipe.sync_page(self.state.page, dir_hint);
         self.worker.send(intent);
         self.dirty = true;
         self.sync_size();
@@ -392,15 +396,21 @@ impl Runtime {
     fn redraw(&mut self) {
         self.dirty = false;
         let mut frame = view_frame(&self.state);
-        frame.morph = self.morph.current;
-        frame.eq_phase = self.eq.phase;
-        frame.marquee_phase = self.eq.marquee;
-        frame.prev_page = self.swipe.prev;
-        frame.swipe_progress = self.swipe.progress;
+        (frame.morph, frame.eq_phase, frame.marquee_phase) = (self.morph.current, self.eq.phase, self.eq.marquee);
+        (frame.prev_page, frame.swipe_progress, frame.swipe_dir) =
+            (self.swipe.prev, self.swipe.progress, self.swipe.dir);
         if self.morph.is_animating() {
             frame.size = PanelSize::EXPANDED;
         }
         let _ = self.painter.paint(&frame);
+    }
+}
+
+fn msg_dir(msg: &Msg) -> Option<f32> {
+    match msg {
+        Msg::NextPage => Some(1.0),
+        Msg::PrevPage => Some(-1.0),
+        _ => None,
     }
 }
 

@@ -47,8 +47,10 @@ impl State {
 
     fn update_rest(&mut self, msg: Msg) -> Intent {
         match msg {
-            Msg::NextPage => self.on_page(self.page + 1),
-            Msg::PrevPage => self.on_page(self.page.saturating_sub(1)),
+            Msg::NextPage => self.on_page(if self.page + 1 < self.page_count { self.page + 1 } else { 0 }),
+            Msg::PrevPage => {
+                self.on_page(if self.page > 0 { self.page - 1 } else { self.page_count.saturating_sub(1) })
+            }
             Msg::SelectPage(idx) => self.on_page(idx),
             Msg::Media(action) => self.on_media(action),
             Msg::MediaResult(text) => self.on_media_result(text),
