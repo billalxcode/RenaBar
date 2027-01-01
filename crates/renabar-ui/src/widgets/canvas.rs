@@ -177,9 +177,22 @@ impl<'a> Canvas<'a> {
     pub fn draw_pixmap_notched(&mut self, pm: &Pixmap, x: f32, y: f32, w: f32, h: f32, ear: f32, rad: f32) {
         let Some(mut mask) = tiny_skia::Mask::new(self.pm.width(), self.pm.height()) else { return };
         mask.fill_path(&notch_path(0.0, 0.0, w, h, ear, rad, self.s), FillRule::Winding, true, Transform::identity());
+        self.draw_masked(pm, x, y, w, h, 1.0, &mask);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_pixmap_morph(&mut self, pm: &Pixmap, dx: f32, clip: (f32, f32, f32, f32, f32), alpha: f32) {
+        let Some(mut mask) = tiny_skia::Mask::new(self.pm.width(), self.pm.height()) else { return };
+        let (mx, mw, mh, ear, rad) = clip;
+        mask.fill_path(&notch_path(mx, 0.0, mw, mh, ear, rad, self.s), FillRule::Winding, true, Transform::identity());
+        self.draw_masked(pm, dx, 0.0, pm.width() as f32 / self.s, pm.height() as f32 / self.s, alpha, &mask);
+    }
+
+    fn draw_masked(&mut self, pm: &Pixmap, x: f32, y: f32, w: f32, h: f32, opacity: f32, mask: &tiny_skia::Mask) {
         let (sx, sy) = ((w * self.s) / pm.width() as f32, (h * self.s) / pm.height() as f32);
         let transform = Transform::from_row(sx, 0.0, 0.0, sy, x * self.s, y * self.s);
-        self.pm.draw_pixmap(0, 0, pm.as_ref(), &tiny_skia::PixmapPaint::default(), transform, Some(&mask));
+        let p = tiny_skia::PixmapPaint { opacity, ..tiny_skia::PixmapPaint::default() };
+        self.pm.draw_pixmap(0, 0, pm.as_ref(), &p, transform, Some(mask));
     }
 }
 

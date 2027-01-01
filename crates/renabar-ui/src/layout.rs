@@ -92,8 +92,7 @@ fn expanded_buttons(state: &State) -> Vec<ButtonSpec> {
     if state.page == 0 {
         items.extend(media_buttons(state.track.playing));
     } else if state.page == 1 && !state.notes.is_empty() {
-        let dismiss_x = collapse_x - 8.0 - CHROME_BTN;
-        items.push(button(ActionId::DismissNote, "×", dismiss_x, EXP_PAD_Y, CHROME_BTN, CHROME_BTN, false));
+        items.push(dismiss_button());
     }
     items.extend(dot_buttons(state.page_count));
     items
@@ -109,7 +108,13 @@ fn dot_buttons(count: usize) -> Vec<ButtonSpec> {
         .collect()
 }
 
-fn media_buttons(playing: bool) -> [ButtonSpec; 3] {
+pub(crate) fn dismiss_button() -> ButtonSpec {
+    let collapse_x = EXP_W - EXP_PAD_X - CHROME_BTN;
+    let dismiss_x = collapse_x - 8.0 - CHROME_BTN;
+    button(ActionId::DismissNote, "×", dismiss_x, EXP_PAD_Y, CHROME_BTN, CHROME_BTN, false)
+}
+
+pub(crate) fn media_buttons(playing: bool) -> [ButtonSpec; 3] {
     let center_x = (MEDIA_COL_X + right_edge(EXP_W, EXP_PAD_X)) / 2.0;
     let tog_x = center_x - MEDIA_LG / 2.0;
     let prev_x = tog_x - 14.0 - MEDIA_SM;

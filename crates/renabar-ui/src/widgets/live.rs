@@ -1,6 +1,6 @@
 //! Live RenaBar island painted with the reference widget kit.
 
-use super::artwork::{decode_artwork, dominant_accent};
+use super::artwork::cached_artwork;
 use super::canvas::Canvas;
 use super::components::{dots, icon_tile, progress_bar};
 use super::icons;
@@ -16,12 +16,44 @@ const RENDER_SCALE: f32 = 2.0;
 pub fn render_live(frame: &ViewFrame, text: &mut TextRenderer) -> Pixmap {
     let w = (frame.size.width as f32 * RENDER_SCALE) as u32;
     let h = (frame.size.height as f32 * RENDER_SCALE) as u32;
+    if frame.morph > 0.01 && frame.morph < 0.99 {
+        return render_morph(frame, text, w, h);
+    }
     if frame.mode == Mode::Expanded && frame.swipe_progress < 0.99 && frame.prev_page != frame.page {
         return render_swipe(frame, text, w, h);
     }
     let mut c = Canvas::new(text, w, h, RENDER_SCALE);
     paint_frame(&mut c, frame);
     c.take()
+}
+
+fn render_morph(f: &ViewFrame, text: &mut TextRenderer, w: u32, h: u32) -> Pixmap {
+    let e = ease_out_cubic(f.morph);
+    let (cw, ch, cr) = (lerp(COMPACT_W, EXP_W, e), lerp(COMPACT_H, EXP_H, e), lerp(COMPACT_R, EXP_R, e));
+    let (cx, ear) = (center_x(EXP_W, cw), lerp(COMPACT_EAR, EXP_EAR, e));
+    let content = morph_content(f, text, w, h);
+    let mut c = Canvas::new(text, w, h, RENDER_SCALE);
+    c.notch_shell(cx, 0.0, cw, ch, ear, cr, ThemePalette::for_appearance(f.appearance).bg);
+    let dx = if f.morph < 0.35 { center_x(EXP_W, COMPACT_W) } else { 0.0 };
+    let alpha = morph_alpha(f.morph);
+    c.draw_pixmap_morph(&content, dx, (cx, cw, ch, ear, cr), alpha);
+    c.take()
+}
+
+fn morph_content(f: &ViewFrame, text: &mut TextRenderer, w: u32, h: u32) -> Pixmap {
+    if f.morph < 0.35 {
+        let (cw, ch) = ((COMPACT_W * RENDER_SCALE) as u32, (COMPACT_H * RENDER_SCALE) as u32);
+        let mut c = Canvas::new(text, cw, ch, RENDER_SCALE);
+        compact_body(&mut c, f, ThemePalette::for_appearance(f.appearance));
+        return c.take();
+    }
+    let mut c = Canvas::new(text, w, h, RENDER_SCALE);
+    paint_expanded_content(&mut c, f);
+    c.take()
+}
+
+fn morph_alpha(t: f32) -> f32 {
+    if t < 0.35 { (1.0 - t / 0.35).clamp(0.0, 1.0) } else { ((t - 0.35) / 0.65).clamp(0.0, 1.0) }
 }
 
 fn render_swipe(f: &ViewFrame, text: &mut TextRenderer, w: u32, h: u32) -> Pixmap {
@@ -49,31 +81,25 @@ fn swipe_dir(f: &ViewFrame) -> f32 {
 fn page_pixmap(f: &ViewFrame, page: usize, text: &mut TextRenderer, w: u32, h: u32) -> Pixmap {
     let mut c = Canvas::new(text, w, h, RENDER_SCALE);
     paint_page(&mut c, f, page);
+    paint_page_buttons(&mut c, f, page);
     c.take()
 }
 
 fn paint_frame(c: &mut Canvas, f: &ViewFrame) {
     let pal = ThemePalette::for_appearance(f.appearance);
-    if f.morph > 0.01 && f.morph < 0.99 {
-        morph_shell(c, f.morph, pal);
-        return;
-    }
     match f.mode {
         Mode::Compact => compact(c, f, pal),
         Mode::Expanded => expanded(c, f, pal),
     }
 }
 
-fn morph_shell(c: &mut Canvas, t: f32, pal: ThemePalette) {
-    let e = ease_out_cubic(t);
-    let (w, h, r) = (lerp(COMPACT_W, EXP_W, e), lerp(COMPACT_H, EXP_H, e), lerp(COMPACT_R, EXP_R, e));
-    let ear = lerp(COMPACT_EAR, EXP_EAR, e);
-    c.notch_shell(center_x(EXP_W, w), 0.0, w, h, ear, r, pal.bg);
-}
-
 fn compact(c: &mut Canvas, f: &ViewFrame, pal: ThemePalette) {
     let (w, h) = (f.size.width as f32, f.size.height as f32);
     c.notch_shell(0.0, 0.0, w, h, COMPACT_EAR, COMPACT_R, pal.bg);
+    compact_body(c, f, pal);
+}
+
+fn compact_body(c: &mut Canvas, f: &ViewFrame, pal: ThemePalette) {
     compact_indicator(c, f, pal);
     let right_limit = COMPACT_W - COMPACT_PAD_X - COMPACT_CHEVRON_W - COMPACT_TEXT_GAP;
     let tx = if f.playing || f.has_note() { COMPACT_TEXT_IND_X } else { COMPACT_PAD_X };
@@ -109,7 +135,12 @@ fn chevron(c: &mut Canvas, col: Rgb) {
 
 fn expanded(c: &mut Canvas, f: &ViewFrame, pal: ThemePalette) {
     paint_expanded_shell(c, f.size.width as f32, f.size.height as f32, pal);
+    paint_expanded_content(c, f);
+}
+
+fn paint_expanded_content(c: &mut Canvas, f: &ViewFrame) {
     paint_page(c, f, f.page);
+    paint_page_buttons(c, f, f.page);
     paint_chrome(c, f);
 }
 
@@ -128,24 +159,34 @@ fn paint_page(c: &mut Canvas, f: &ViewFrame, page: usize) {
     }
 }
 
-fn media_accent(f: &ViewFrame, art: Option<&Pixmap>, pal: ThemePalette) -> Rgb {
-    art.map_or(pal.accent, |pm| dominant_accent(pm, f.appearance == Appearance::Dark))
+fn media_art(f: &ViewFrame, pal: ThemePalette) -> (Option<Pixmap>, Rgb) {
+    let dark = f.appearance == Appearance::Dark;
+    f.artwork.as_deref().map_or((None, pal.accent), |b| cached_artwork(b, dark))
+}
+
+fn paint_page_buttons(c: &mut Canvas, f: &ViewFrame, page: usize) {
+    let pal = ThemePalette::for_appearance(f.appearance);
+    if page == 0 {
+        let accent = media_art(f, pal).1;
+        for b in crate::layout::media_buttons(f.playing) {
+            paint_button(c, &b, f.playing, pal, accent);
+        }
+    } else if page == 1 && f.has_note() {
+        paint_button(c, &crate::layout::dismiss_button(), f.playing, pal, pal.accent);
+    }
 }
 
 fn paint_chrome(c: &mut Canvas, f: &ViewFrame) {
     let pal = ThemePalette::for_appearance(f.appearance);
-    let art = f.artwork.as_deref().and_then(decode_artwork);
-    let accent = if f.page == 0 { media_accent(f, art.as_ref(), pal) } else { pal.accent };
-    for button in &f.buttons {
-        paint_button(c, button, f.playing, pal, accent);
+    for b in f.buttons.iter().filter(|b| b.id == ActionId::Collapse) {
+        paint_button(c, b, f.playing, pal, pal.accent);
     }
     dots(c, EXP_W / 2.0, EXP_H - 12.0, f.page_count, f.page);
 }
 
 fn paint_media_page(c: &mut Canvas, f: &ViewFrame) {
     let pal = ThemePalette::for_appearance(f.appearance);
-    let art = f.artwork.as_deref().and_then(decode_artwork);
-    let accent = media_accent(f, art.as_ref(), pal);
+    let (art, accent) = media_art(f, pal);
     paint_media_tile(c, f, art.as_ref(), pal, accent);
     paint_media_meta(c, f, pal, accent);
     paint_media_progress(c, f, pal, accent);

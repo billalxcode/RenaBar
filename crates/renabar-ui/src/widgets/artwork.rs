@@ -1,5 +1,34 @@
 use super::theme::{BLUE, Rgb};
+use std::cell::RefCell;
 use tiny_skia::{IntSize, Pixmap};
+
+struct CachedArt {
+    key: (usize, u64, bool),
+    pixmap: Option<Pixmap>,
+    accent: Rgb,
+}
+
+thread_local! {
+    static ART_CACHE: RefCell<Option<CachedArt>> = const { RefCell::new(None) };
+}
+
+pub fn cached_artwork(bytes: &[u8], dark_bg: bool) -> (Option<Pixmap>, Rgb) {
+    let key = (bytes.len(), hash_bytes(bytes), dark_bg);
+    ART_CACHE.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        if let Some(hit) = slot.as_ref().filter(|c| c.key == key) {
+            return (hit.pixmap.clone(), hit.accent);
+        }
+        let pixmap = decode_artwork(bytes);
+        let accent = pixmap.as_ref().map_or(BLUE, |pm| dominant_accent(pm, dark_bg));
+        *slot = Some(CachedArt { key, pixmap: pixmap.clone(), accent });
+        (pixmap, accent)
+    })
+}
+
+fn hash_bytes(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325_u64, |h, &b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3))
+}
 
 pub fn dominant_accent(pm: &Pixmap, dark_bg: bool) -> Rgb {
     let (mut r_sum, mut g_sum, mut b_sum, mut count) = (0u64, 0u64, 0u64, 0u64);
