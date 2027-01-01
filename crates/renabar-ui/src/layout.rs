@@ -48,12 +48,18 @@ fn expanded_frame(state: &State) -> ViewFrame {
     let mut frame = empty_frame(PanelSize::EXPANDED, Mode::Expanded);
     frame.morph = 1.0;
     frame.title = "RenaBar".into();
-    frame.track_line = format!("{}, {}", state.track.title, state.track.artist);
     frame.status = state.status.clone();
-    frame.playing = state.track.playing;
+    fill_track(&mut frame, state);
     fill_note(&mut frame, state);
     frame.buttons = expanded_buttons(state);
     frame
+}
+
+fn fill_track(frame: &mut ViewFrame, state: &State) {
+    frame.track_title = state.track.title.clone();
+    frame.track_artist = state.track.artist.clone();
+    frame.track_line = format!("{}, {}", state.track.title, state.track.artist);
+    frame.playing = state.track.playing;
 }
 
 fn fill_note(frame: &mut ViewFrame, state: &State) {
@@ -64,25 +70,25 @@ fn fill_note(frame: &mut ViewFrame, state: &State) {
 }
 
 fn expanded_buttons(state: &State) -> Vec<ButtonSpec> {
-    let mut items = vec![button(ActionId::Collapse, "×", 352.0, 20.0, 28.0, 28.0, false)];
+    let mut items = vec![button(ActionId::Collapse, "×", 348.0, 20.0, 28.0, 28.0, false)];
     items.push(note_action(state));
     items.extend(media_buttons(state.track.playing));
-    items.push(button(ActionId::SystemNote, "Notifikasi OS", 24.0, 140.0, 132.0, 36.0, false));
+    items.push(button(ActionId::SystemNote, "Notifikasi OS", 24.0, 142.0, 132.0, 36.0, false));
     items
 }
 
 fn note_action(state: &State) -> ButtonSpec {
     if state.notes.is_empty() {
-        return button(ActionId::DemoNote, "Demo notifikasi", 96.0, 58.0, 136.0, 28.0, true);
+        return button(ActionId::DemoNote, "Demo notifikasi", 24.0, 98.0, 132.0, 28.0, true);
     }
-    button(ActionId::DismissNote, "×", 318.0, 20.0, 28.0, 28.0, false)
+    button(ActionId::DismissNote, "×", 312.0, 20.0, 28.0, 28.0, false)
 }
 
 fn media_buttons(playing: bool) -> [ButtonSpec; 3] {
     let icon = if playing { "❚❚" } else { "▶" };
     [
-        button(ActionId::Media(MediaAction::Previous), "◀◀", 206.0, 136.0, 44.0, 44.0, false),
-        button(ActionId::Media(MediaAction::Toggle), icon, 262.0, 134.0, 48.0, 48.0, true),
-        button(ActionId::Media(MediaAction::Next), "▶▶", 322.0, 136.0, 44.0, 44.0, false),
+        button(ActionId::Media(MediaAction::Previous), "◀◀", 216.0, 138.0, 44.0, 44.0, false),
+        button(ActionId::Media(MediaAction::Toggle), icon, 272.0, 136.0, 48.0, 48.0, true),
+        button(ActionId::Media(MediaAction::Next), "▶▶", 332.0, 138.0, 44.0, 44.0, false),
     ]
 }

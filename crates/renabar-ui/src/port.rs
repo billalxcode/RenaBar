@@ -52,11 +52,14 @@ pub struct ViewFrame {
     pub note_source: String,
     pub note_title: String,
     pub note_body: String,
+    pub track_title: String,
+    pub track_artist: String,
     pub track_line: String,
     pub status: String,
     pub playing: bool,
     pub morph: f32,
     pub eq_phase: f32,
+    pub marquee_phase: f32,
     pub buttons: Vec<ButtonSpec>,
 }
 

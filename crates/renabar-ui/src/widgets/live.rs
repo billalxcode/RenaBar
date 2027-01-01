@@ -1,7 +1,7 @@
 //! Live RenaBar island painted with the reference widget kit.
 
 use super::canvas::Canvas;
-use super::components::{icon_tile, pill_button, progress_bar, solid_button};
+use super::components::{icon_tile, pill_button, solid_button};
 use super::icons;
 use super::theme::*;
 use crate::port::{ActionId, ButtonSpec, ViewFrame};
@@ -48,7 +48,8 @@ fn compact(c: &mut Canvas, f: &ViewFrame) {
     c.rrect(1.0, 0.0, w - 2.0, h - 1.0, 14.0, BLACK);
     c.rrect_stroke(1.0, -14.0, w - 2.0, h + 13.0, 14.0, BORDER, 1.0);
     compact_indicator(c, f);
-    c.text_fit(&f.title, 36.0, 11.0, 12.0, INK, 150.0);
+    let (tx, mw) = if f.playing || f.has_note() { (36.0, 150.0) } else { (20.0, 166.0) };
+    c.text_marquee(&f.title, tx, 11.0, 12.0, INK, mw, f.marquee_phase);
     chevron(c);
 }
 
@@ -97,24 +98,38 @@ fn expanded_header(c: &mut Canvas, f: &ViewFrame) {
         return;
     }
     icons::play(c, 55.0, 51.0, 24.0, INK);
-    c.text_fit(&f.track_line, 96.0, 26.0, 15.0, INK, 240.0);
+    c.text_fit(&f.track_title, 96.0, 28.0, 15.0, INK, 244.0);
+    c.text_fit(&f.track_artist, 96.0, 50.0, 12.5, SUB, 244.0);
 }
 
 fn expanded_mid(c: &mut Canvas, f: &ViewFrame) {
     if f.has_note() {
-        c.text_fit(&f.track_line, 24.0, 98.0, 12.0, SUB, 240.0);
-        c.text_fit(&f.status, 274.0, 98.0, 11.0, SUB, 102.0);
+        c.text_fit(&f.track_line, 24.0, 104.0, 12.0, SUB, 232.0);
+        c.text_fit(&f.status, 266.0, 104.0, 11.0, SUB, 110.0);
         return;
     }
-    let frac = if f.playing { 0.65 } else { 0.0 };
-    progress_bar(c, 24.0, 104.0, 230.0, 6.0, frac, BLUE);
-    c.text_fit(&f.status, 266.0, 99.0, 11.0, SUB, 110.0);
+    c.text_fit(&f.status, 168.0, 105.0, 11.5, SUB, 208.0);
 }
 
 fn note_panel(c: &mut Canvas, f: &ViewFrame) {
-    c.text_fit(&f.note_source, 96.0, 20.0, 11.0, BLUE_2, 210.0);
-    c.text_fit(&f.note_title, 96.0, 36.0, 14.5, INK, 210.0);
-    c.text_fit(&f.note_body, 96.0, 56.0, 12.0, SUB, 210.0);
+    c.text_fit(&f.note_source, 96.0, 18.0, 11.0, BLUE_2, 208.0);
+    c.text_fit(&f.note_title, 96.0, 34.0, 14.5, INK, 208.0);
+    let (l1, l2) = split_two_lines(&f.note_body, 38);
+    c.text_fit(&l1, 96.0, 54.0, 12.0, SUB, 280.0);
+    if !l2.is_empty() {
+        c.text_fit(&l2, 96.0, 70.0, 12.0, SUB, 280.0);
+    }
+}
+
+fn split_two_lines(text: &str, max_chars: usize) -> (String, String) {
+    let chars: Vec<char> = text.chars().collect();
+    if chars.len() <= max_chars {
+        return (text.into(), String::new());
+    }
+    let split = chars[..max_chars].iter().rposition(|&c| c == ' ').unwrap_or(max_chars);
+    let first: String = chars[..split].iter().collect();
+    let rest: String = chars[split..].iter().collect();
+    (first.trim().into(), rest.trim().into())
 }
 
 fn paint_button(c: &mut Canvas, b: &ButtonSpec, playing: bool) {
@@ -144,7 +159,7 @@ fn media_button(c: &mut Canvas, b: &ButtonSpec, action: MediaAction, playing: bo
     let cx = b.rect.x + b.rect.w / 2.0;
     let cy = b.rect.y + b.rect.h / 2.0;
     let primary = matches!(action, MediaAction::Toggle);
-    let d = if primary { 52.0 } else { 44.0 };
+    let d = if primary { 48.0 } else { 44.0 };
     let fill = if primary { BLUE } else { PANEL };
     c.circle(cx, cy, d / 2.0, fill);
     media_icon(c, cx, cy, action, playing, d);

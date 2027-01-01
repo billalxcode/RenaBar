@@ -60,6 +60,29 @@ impl TextRenderer {
         self.line(target, &fitted, at, size, rgb);
     }
 
+    #[allow(clippy::too_many_arguments)]
+    pub fn line_window(
+        &mut self,
+        target: &mut Pixmap,
+        text: &str,
+        at: (f32, f32),
+        size: f32,
+        rgb: (u8, u8, u8),
+        max_width: f32,
+        offset_x: f32,
+    ) {
+        let mut buffer = self.buffer(text, size, Weight::NORMAL);
+        let color = CtColor::rgb(rgb.0, rgb.1, rgb.2);
+        let (min_x, max_x) = (at.0 as i32, (at.0 + max_width) as i32);
+        let draw_x = (at.0 - offset_x) as i32;
+        buffer.draw(&mut self.fonts, &mut self.cache, color, |px, py, _w, _h, c| {
+            let x = draw_x + px;
+            if x >= min_x && x < max_x {
+                blend_pixel(target, x, at.1 as i32 + py, c);
+            }
+        });
+    }
+
     fn fit(&mut self, text: &str, size: f32, max_width: f32) -> String {
         if self.measure(text, size) <= max_width {
             return text.to_string();

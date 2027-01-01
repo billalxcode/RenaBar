@@ -137,6 +137,18 @@ impl<'a> Canvas<'a> {
         self.text.line_clipped(&mut self.pm, s, (x * self.s, y * self.s), size * self.s, c, max_w * self.s);
     }
 
+    #[allow(clippy::too_many_arguments)]
+    pub fn text_marquee(&mut self, s: &str, x: f32, y: f32, size: f32, c: Rgb, max_w: f32, phase: f32) {
+        let w = self.measure(s, size);
+        if w <= max_w {
+            self.text(s, x, y, size, c);
+            return;
+        }
+        let off = (w - max_w) * marquee_curve(phase) * self.s;
+        let (px, py) = (x * self.s, y * self.s);
+        self.text.line_window(&mut self.pm, s, (px, py), size * self.s, c, max_w * self.s, off);
+    }
+
     pub fn measure(&mut self, s: &str, size: f32) -> f32 {
         self.text.measure(s, size * self.s) / self.s
     }
@@ -151,6 +163,20 @@ impl<'a> Canvas<'a> {
 
 fn paint(c: Color) -> Paint<'static> {
     Paint { shader: tiny_skia::Shader::SolidColor(c), ..Paint::default() }
+}
+
+fn marquee_curve(phase: f32) -> f32 {
+    let p = phase.rem_euclid(1.0);
+    if p < 0.2 {
+        return 0.0;
+    }
+    if p < 0.7 {
+        return (p - 0.2) / 0.5;
+    }
+    if p < 0.85 {
+        return 1.0;
+    }
+    1.0 - (p - 0.85) / 0.15
 }
 
 fn rounded_path(x: f32, y: f32, w: f32, h: f32, r: f32, s: f32) -> tiny_skia::Path {

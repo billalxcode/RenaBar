@@ -12,6 +12,7 @@ use tao::keyboard::KeyCode;
 
 const FRAME_MS: Duration = Duration::from_millis(16);
 const EQ_MS: Duration = Duration::from_millis(66);
+const PEEK_SECS: Duration = Duration::from_secs(4);
 
 struct MorphState {
     current: f32,
@@ -53,12 +54,36 @@ fn move_toward(cur: f32, target: f32, step: f32) -> f32 {
 
 struct EqState {
     phase: f32,
+    marquee: f32,
     last_tick: Instant,
 }
 
 impl EqState {
     fn new() -> Self {
-        Self { phase: 0.0, last_tick: Instant::now() }
+        Self { phase: 0.0, marquee: 0.0, last_tick: Instant::now() }
+    }
+}
+
+struct PeekState {
+    deadline: Option<Instant>,
+    hovered: bool,
+}
+
+impl PeekState {
+    fn new() -> Self {
+        Self { deadline: None, hovered: false }
+    }
+
+    fn arm(&mut self) {
+        self.deadline = Some(Instant::now() + PEEK_SECS);
+    }
+
+    fn clear(&mut self) {
+        self.deadline = None;
+    }
+
+    fn should_collapse(&self, mode: Mode) -> bool {
+        !self.hovered && mode == Mode::Expanded && self.deadline.is_some_and(|d| Instant::now() >= d)
     }
 }
 
@@ -71,6 +96,7 @@ pub struct Runtime {
     size: PanelSize,
     morph: MorphState,
     eq: EqState,
+    peek: PeekState,
     dirty: bool,
 }
 
@@ -93,8 +119,8 @@ impl Runtime {
 
     fn init(window: NativeWindow, painter: WgpuPainter, worker: WorkerHandle, size: PanelSize) -> Self {
         let cursor = PhysicalPosition::new(0.0, 0.0);
-        let (morph, eq, state) = (MorphState::new(), EqState::new(), State::default());
-        Self { window, painter, state, worker, cursor, size, morph, eq, dirty: true }
+        let (morph, eq, peek) = (MorphState::new(), EqState::new(), PeekState::new());
+        Self { window, painter, state: State::default(), worker, cursor, size, morph, eq, peek, dirty: true }
     }
 
     fn handle(&mut self, event: Event<Msg>, control: &mut ControlFlow) {
@@ -112,6 +138,8 @@ impl Runtime {
             WindowEvent::CloseRequested => *control = ControlFlow::Exit,
             WindowEvent::Resized(size) => self.on_resize(size.width, size.height),
             WindowEvent::CursorMoved { position, .. } => self.cursor = position,
+            WindowEvent::CursorEntered { .. } => self.peek.hovered = true,
+            WindowEvent::CursorLeft { .. } => self.on_cursor_left(),
             WindowEvent::MouseInput { state: ElementState::Pressed, button: MouseButton::Left, .. } => self.click(),
             WindowEvent::KeyboardInput { event, .. } => self.key(&event),
             _ => {}
@@ -123,19 +151,37 @@ impl Runtime {
         self.dirty = true;
     }
 
+    fn on_cursor_left(&mut self) {
+        self.peek.hovered = false;
+        if self.peek.deadline.is_some() {
+            self.peek.arm();
+        }
+    }
+
     fn on_tick(&mut self, control: &mut ControlFlow) {
+        if self.peek.should_collapse(self.state.mode) {
+            self.peek.clear();
+            self.apply_msg(Msg::Collapse);
+        }
+        *control = self.next_control_flow();
+        self.request_if_dirty();
+    }
+
+    fn next_control_flow(&mut self) -> ControlFlow {
         if self.morph.is_animating() {
             if self.morph.step() {
                 self.set_window_size(PanelSize::COMPACT);
             }
             self.dirty = true;
-            *control = ControlFlow::WaitUntil(Instant::now() + FRAME_MS);
-        } else if self.tick_equalizer() {
-            *control = ControlFlow::WaitUntil(Instant::now() + EQ_MS);
-        } else {
-            *control = ControlFlow::Wait;
+            return ControlFlow::WaitUntil(Instant::now() + FRAME_MS);
         }
-        self.request_if_dirty();
+        if self.tick_equalizer() {
+            return ControlFlow::WaitUntil(Instant::now() + EQ_MS);
+        }
+        if self.peek.hovered {
+            return ControlFlow::Wait;
+        }
+        self.peek.deadline.map_or(ControlFlow::Wait, ControlFlow::WaitUntil)
     }
 
     fn tick_equalizer(&mut self) -> bool {
@@ -144,6 +190,7 @@ impl Runtime {
         }
         if self.eq.last_tick.elapsed() >= EQ_MS {
             self.eq.phase = (self.eq.phase + 0.35) % std::f32::consts::TAU;
+            self.eq.marquee = (self.eq.marquee + 0.012) % 1.0;
             self.eq.last_tick = Instant::now();
             self.dirty = true;
         }
@@ -179,10 +226,14 @@ impl Runtime {
     }
 
     fn dispatch(&mut self, action: ActionId) {
+        self.peek.clear();
         self.apply_msg(map_action(action));
     }
 
     fn apply_msg(&mut self, msg: Msg) {
+        if matches!(msg, Msg::PushNote(_) | Msg::DemoNote) {
+            self.peek.arm();
+        }
         let intent = self.state.update(msg);
         self.worker.send(intent);
         self.dirty = true;
@@ -210,6 +261,7 @@ impl Runtime {
         let mut frame = view_frame(&self.state);
         frame.morph = self.morph.current;
         frame.eq_phase = self.eq.phase;
+        frame.marquee_phase = self.eq.marquee;
         if self.morph.is_animating() {
             frame.size = PanelSize::EXPANDED;
         }
