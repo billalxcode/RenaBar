@@ -60,6 +60,16 @@ pub struct DeviceSnapshot {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CustomWidget {
+    pub kind: String,
+    pub title: String,
+    pub value: String,
+    pub subtitle: String,
+    pub progress: Option<u8>,
+    pub bars: Vec<u8>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Msg {
     Toggle,
     Collapse,
@@ -67,6 +77,7 @@ pub enum Msg {
     PrevPage,
     SelectPage(usize),
     PushNote(Note),
+    PushWidget(CustomWidget),
     DismissNote,
     Media(MediaAction),
     MediaResult(String),

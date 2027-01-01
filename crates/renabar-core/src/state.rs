@@ -1,4 +1,4 @@
-use crate::model::{DeviceSnapshot, Intent, MediaAction, Mode, Msg, Note, PanelSize, Track};
+use crate::model::{CustomWidget, DeviceSnapshot, Intent, MediaAction, Mode, Msg, Note, PanelSize, Track};
 
 pub struct State {
     pub mode: Mode,
@@ -7,6 +7,7 @@ pub struct State {
     pub notes: Vec<Note>,
     pub track: Track,
     pub telemetry: DeviceSnapshot,
+    pub custom_widgets: Vec<CustomWidget>,
     pub status: String,
 }
 
@@ -19,6 +20,7 @@ impl Default for State {
             notes: Vec::new(),
             track: Track::idle(),
             telemetry: DeviceSnapshot::default(),
+            custom_widgets: Vec::new(),
             status: "Ready".into(),
         }
     }
@@ -37,6 +39,7 @@ impl State {
             Msg::Toggle => self.on_toggle(),
             Msg::Collapse => self.on_collapse(),
             Msg::PushNote(note) => self.on_push_note(note),
+            Msg::PushWidget(widget) => self.on_push_widget(widget),
             Msg::DismissNote => self.on_dismiss_note(),
             other => self.update_rest(other),
         }
@@ -83,6 +86,23 @@ impl State {
         self.notes.push(note);
         self.mode = Mode::Expanded;
         Intent::None
+    }
+
+    fn on_push_widget(&mut self, widget: CustomWidget) -> Intent {
+        let idx = self.upsert_widget(widget);
+        self.page_count = 5 + self.custom_widgets.len();
+        self.page = 5 + idx;
+        self.mode = Mode::Expanded;
+        Intent::None
+    }
+
+    fn upsert_widget(&mut self, widget: CustomWidget) -> usize {
+        if let Some(i) = self.custom_widgets.iter().position(|w| w.kind == widget.kind && w.title == widget.title) {
+            self.custom_widgets[i] = widget;
+            return i;
+        }
+        self.custom_widgets.push(widget);
+        self.custom_widgets.len() - 1
     }
 
     fn on_dismiss_note(&mut self) -> Intent {

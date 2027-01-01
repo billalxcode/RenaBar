@@ -121,7 +121,8 @@ fn paint_page(c: &mut Canvas, f: &ViewFrame, page: usize) {
         1 => paint_note_page(c, f),
         2 => super::pages::paint_rings_page(c, f),
         3 => super::pages::paint_bluetooth_page(c, f),
-        _ => super::pages::paint_agenda_page(c, f),
+        4 => super::pages::paint_agenda_page(c, f),
+        n => super::pages::paint_custom_page(c, f, n - 5),
     }
 }
 

@@ -63,6 +63,7 @@ fn fill_carousel(frame: &mut ViewFrame, state: &State) {
     frame.prev_page = state.page;
     frame.swipe_progress = 1.0;
     frame.telemetry = state.telemetry.clone();
+    frame.custom_widgets = state.custom_widgets.clone();
 }
 
 fn fill_track(frame: &mut ViewFrame, state: &State) {

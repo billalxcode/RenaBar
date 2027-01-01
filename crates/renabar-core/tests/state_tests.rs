@@ -1,4 +1,4 @@
-use renabar_core::{Intent, MediaAction, Mode, Msg, Note, PanelSize, State, Track};
+use renabar_core::{CustomWidget, Intent, MediaAction, Mode, Msg, Note, PanelSize, State, Track};
 
 #[test]
 fn toggle_expands_and_requests_track() {
@@ -49,6 +49,27 @@ fn page_navigation_respects_bounds() {
     assert_eq!(state.page, 4);
     let _ = state.update(Msg::SelectPage(0));
     assert_eq!(state.page, 0);
+}
+
+fn sample_widget(val: &str) -> CustomWidget {
+    CustomWidget {
+        kind: "washer".into(),
+        title: "Build".into(),
+        value: val.into(),
+        subtitle: "ok".into(),
+        progress: Some(75),
+        bars: vec![],
+    }
+}
+
+#[test]
+fn push_widget_adds_and_updates_dynamic_page() {
+    let mut state = State::default();
+    assert_eq!(state.update(Msg::PushWidget(sample_widget("75%"))), Intent::None);
+    assert_eq!((state.page_count, state.page, state.mode), (6, 5, Mode::Expanded));
+    let _ = state.update(Msg::PushWidget(sample_widget("100%")));
+    assert_eq!(state.page_count, 6);
+    assert_eq!(state.custom_widgets[0].value, "100%");
 }
 
 #[test]

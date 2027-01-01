@@ -1,7 +1,8 @@
 use super::canvas::Canvas;
-use super::components::{icon_tile, ring_value};
+use super::components::{bar_chart, icon_tile, progress_bar, ring_value};
 use super::theme::*;
 use crate::port::ViewFrame;
+use renabar_core::CustomWidget;
 
 pub fn paint_rings_page(c: &mut Canvas, f: &ViewFrame) {
     c.text_b("System", EXP_PAD_X, EXP_PAD_Y + 2.0, 15.0, INK);
@@ -53,5 +54,41 @@ pub fn paint_agenda_page(c: &mut Canvas, f: &ViewFrame) {
         c.circle(EXP_PAD_X + 6.0, y + 8.0, 4.0, BLUE);
         c.text_fit(&item.title, EXP_PAD_X + 20.0, y, 13.0, INK, 260.0);
         c.text_r(&item.time, EXP_W - EXP_PAD_X, y, 12.5, SUB);
+    }
+}
+
+pub fn paint_custom_page(c: &mut Canvas, f: &ViewFrame, idx: usize) {
+    let Some(w) = f.custom_widgets.get(idx) else { return };
+    c.text_b(&w.title, EXP_PAD_X, EXP_PAD_Y + 2.0, 15.0, INK);
+    c.text_r(&w.subtitle, EXP_W - EXP_PAD_X - 36.0, EXP_PAD_Y + 4.0, 11.5, SUB);
+    if !w.bars.is_empty() {
+        return paint_bars_widget(c, w);
+    }
+    if let Some(pct) = w.progress {
+        return paint_progress_widget(c, w, pct);
+    }
+    c.text_b(&w.value, EXP_PAD_X, 66.0, 34.0, INK);
+    c.text_fit(&w.kind, EXP_PAD_X, 116.0, 12.0, BLUE_2, 160.0);
+}
+
+fn paint_progress_widget(c: &mut Canvas, w: &CustomWidget, pct: u8) {
+    c.text_b(&w.value, EXP_PAD_X, 58.0, 28.0, INK);
+    let bw = EXP_W - EXP_PAD_X * 2.0;
+    progress_bar(c, EXP_PAD_X, 108.0, bw, 12.0, pct as f32 / 100.0, BLUE);
+    c.text_fit(&format!("{pct}%"), EXP_PAD_X, 132.0, 12.0, SUB, 80.0);
+}
+
+fn paint_bars_widget(c: &mut Canvas, w: &CustomWidget) {
+    c.text_b(&w.value, EXP_PAD_X, 46.0, 20.0, BLUE_2);
+    let vals: Vec<f32> = w.bars.iter().map(|&v| v as f32 / 100.0).collect();
+    let cols: Vec<Rgb> = w.bars.iter().enumerate().map(|(i, _)| bar_palette(i)).collect();
+    bar_chart(c, EXP_PAD_X, 82.0, EXP_W - EXP_PAD_X * 2.0, 76.0, &vals, &cols);
+}
+
+fn bar_palette(i: usize) -> Rgb {
+    match i % 3 {
+        0 => BLUE,
+        1 => PURPLE,
+        _ => PINK,
     }
 }
