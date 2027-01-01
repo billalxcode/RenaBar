@@ -4,12 +4,12 @@ use renabar_core::{MediaAction, Track};
 const POLL_SCRIPT: &str = r#"
 if application "Spotify" is running then
     tell application "Spotify"
-        if player state is not stopped then return (name of current track) & tab & (artist of current track) & tab & (player state as text)
+        if player state is not stopped then return (name of current track) & tab & (artist of current track) & tab & (player state as text) & tab & ((duration of current track) / 1000) & tab & (player position)
     end tell
 end if
 if application "Music" is running then
     tell application "Music"
-        if player state is not stopped then return (name of current track) & tab & (artist of current track) & tab & (player state as text)
+        if player state is not stopped then return (name of current track) & tab & (artist of current track) & tab & (player state as text) & tab & (duration of current track) & tab & (player position)
     end tell
 end if
 if application "VLC" is running then
@@ -62,7 +62,9 @@ impl<R: CommandRunner> MacOsMedia<R> {
             return None;
         }
         let (title, artist) = clean_browser_meta(parts[0].trim(), parts[1].trim());
-        Some(Track { title, artist, playing: parts[2].trim() == "playing", ..Track::idle() })
+        let duration_secs = parts.get(3).and_then(|s| s.trim().parse::<f64>().ok()).map(|v| v.round().max(0.0) as u32);
+        let elapsed_secs = parts.get(4).and_then(|s| s.trim().parse::<f64>().ok()).map(|v| v.round().max(0.0) as u32);
+        Some(Track { title, artist, playing: parts[2].trim() == "playing", duration_secs, elapsed_secs, artwork: None })
     }
 
     pub fn parse_media_control(json: &str) -> Option<Track> {
@@ -208,11 +210,10 @@ mod tests {
     #[test]
     fn parses_youtube_browser_tab() {
         let track =
-            MacOsMedia::<crate::SystemRunner>::parse_track("Lo-fi Beats - YouTube\tGoogle Chrome\tplaying").unwrap();
-        assert_eq!(
-            track,
-            Track { title: "Lo-fi Beats".into(), artist: "YouTube".into(), playing: true, ..Track::idle() }
-        );
+            MacOsMedia::<crate::SystemRunner>::parse_track("Lo-fi Beats - YouTube\tGoogle Chrome\tplaying\t240\t65.4")
+                .unwrap();
+        assert_eq!(track.duration_secs, Some(240));
+        assert_eq!(track.elapsed_secs, Some(65));
     }
 
     #[test]

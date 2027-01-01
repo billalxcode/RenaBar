@@ -57,11 +57,13 @@ struct EqState {
     phase: f32,
     marquee: f32,
     last_tick: Instant,
+    last_sec: Instant,
 }
 
 impl EqState {
     fn new() -> Self {
-        Self { phase: 0.0, marquee: 0.0, last_tick: Instant::now() }
+        let now = Instant::now();
+        Self { phase: 0.0, marquee: 0.0, last_tick: now, last_sec: now }
     }
 }
 
@@ -325,7 +327,20 @@ impl Runtime {
             self.eq.last_tick = Instant::now();
             self.dirty = true;
         }
+        self.tick_track_second();
         true
+    }
+
+    fn tick_track_second(&mut self) {
+        if self.eq.last_sec.elapsed() < Duration::from_secs(1) {
+            return;
+        }
+        self.eq.last_sec = Instant::now();
+        if let Some(e) = self.state.track.elapsed_secs.as_mut() {
+            let cap = self.state.track.duration_secs.unwrap_or(u32::MAX);
+            *e = (*e + 1).min(cap);
+            self.dirty = true;
+        }
     }
 
     fn request_if_dirty(&self) {
@@ -366,15 +381,21 @@ impl Runtime {
 
     fn apply_msg(&mut self, msg: Msg) {
         let dir_hint = msg_dir(&msg);
-        if matches!(msg, Msg::PushNote(_)) {
-            self.peek.arm();
-            let _ = self.state.update(Msg::SelectPage(1));
-        }
+        self.on_before_update(&msg);
         let intent = self.state.update(msg);
         self.swipe.sync_page(self.state.page, dir_hint);
         self.worker.send(intent);
         self.dirty = true;
         self.sync_size();
+    }
+
+    fn on_before_update(&mut self, msg: &Msg) {
+        if matches!(msg, Msg::PushNote(_)) {
+            self.peek.arm();
+            let _ = self.state.update(Msg::SelectPage(1));
+        } else if matches!(msg, Msg::TrackResult(_)) {
+            self.eq.last_sec = Instant::now();
+        }
     }
 
     fn sync_size(&mut self) {
