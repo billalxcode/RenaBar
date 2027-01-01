@@ -2,7 +2,14 @@
 
 use super::theme::{Rgb, solid};
 use crate::text::TextRenderer;
-use tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, Stroke, Transform};
+use std::cell::RefCell;
+use tiny_skia::{Color, FillRule, Mask, Paint, PathBuilder, Pixmap, Stroke, Transform};
+
+type NotchMaskKey = (u32, u32, u32, u32, u32, u32, u32);
+
+thread_local! {
+    static NOTCH_MASK_CACHE: RefCell<Option<(NotchMaskKey, Mask)>> = const { RefCell::new(None) };
+}
 
 pub struct Canvas<'a> {
     pm: Pixmap,
@@ -179,9 +186,19 @@ impl<'a> Canvas<'a> {
 
     #[allow(clippy::too_many_arguments)]
     pub fn draw_pixmap_notched(&mut self, pm: &Pixmap, x: f32, y: f32, w: f32, h: f32, ear: f32, rad: f32) {
-        let Some(mut mask) = tiny_skia::Mask::new(self.pm.width(), self.pm.height()) else { return };
-        mask.fill_path(&notch_path(0.0, 0.0, w, h, ear, rad, self.s), FillRule::Winding, true, Transform::identity());
-        self.draw_masked(pm, x, y, w, h, 1.0, &mask);
+        let key = (self.pm.width(), self.pm.height(), 0u32, w.to_bits(), h.to_bits(), ear.to_bits(), rad.to_bits());
+        let s = self.s;
+        NOTCH_MASK_CACHE.with(|cell| {
+            let mut slot = cell.borrow_mut();
+            if slot.as_ref().is_none_or(|(k, _)| *k != key) {
+                let Some(mut m) = Mask::new(key.0, key.1) else { return };
+                m.fill_path(&notch_path(0.0, 0.0, w, h, ear, rad, s), FillRule::Winding, true, Transform::identity());
+                *slot = Some((key, m));
+            }
+            if let Some((_, mask)) = slot.as_ref() {
+                self.draw_masked(pm, x, y, w, h, 1.0, mask);
+            }
+        });
     }
 
     #[allow(clippy::too_many_arguments)]

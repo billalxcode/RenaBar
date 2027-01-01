@@ -9,9 +9,20 @@ use super::theme::*;
 use crate::port::{ActionId, ButtonSpec, ViewFrame};
 use crate::text::TextRenderer;
 use renabar_core::{Appearance, MediaAction, Mode};
+use std::cell::RefCell;
 use tiny_skia::Pixmap;
 
 const RENDER_SCALE: f32 = 2.0;
+
+struct SwipeCache {
+    key: (usize, usize, bool, u8, u32),
+    prev: Pixmap,
+    next: Pixmap,
+}
+
+thread_local! {
+    static SWIPE_CACHE: RefCell<Option<SwipeCache>> = const { RefCell::new(None) };
+}
 
 pub fn render_live(frame: &ViewFrame, text: &mut TextRenderer) -> Pixmap {
     let w = (frame.size.width as f32 * RENDER_SCALE) as u32;
@@ -60,8 +71,8 @@ fn morph_alpha(t: f32) -> f32 {
 }
 
 fn render_swipe(f: &ViewFrame, text: &mut TextRenderer, w: u32, h: u32) -> Pixmap {
-    let prev_pm = page_pixmap(f, f.prev_page, text, w, h);
-    let next_pm = page_pixmap(f, f.page, text, w, h);
+    let key = (f.prev_page, f.page, f.playing, f.appearance as u8, f.elapsed_secs.unwrap_or(0));
+    let (prev_pm, next_pm) = cached_swipe_pages(f, text, w, h, key);
     let mut c = Canvas::new(text, w, h, RENDER_SCALE);
     paint_shell_backdrop(&mut c, f, (0.0, f.size.width as f32, f.size.height as f32), (EXP_EAR, EXP_R));
     let (e, dir) = (ease_out_cubic(f.swipe_progress), swipe_dir(f));
@@ -69,6 +80,25 @@ fn render_swipe(f: &ViewFrame, text: &mut TextRenderer, w: u32, h: u32) -> Pixma
     c.draw_pixmap_notched(&next_pm, dir * (1.0 - e) * EXP_W, 0.0, EXP_W, EXP_H, EXP_EAR, EXP_R);
     paint_chrome(&mut c, f);
     c.take()
+}
+
+fn cached_swipe_pages(
+    f: &ViewFrame,
+    text: &mut TextRenderer,
+    w: u32,
+    h: u32,
+    key: (usize, usize, bool, u8, u32),
+) -> (Pixmap, Pixmap) {
+    SWIPE_CACHE.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        if let Some(hit) = slot.as_ref().filter(|c| c.key == key) {
+            return (hit.prev.clone(), hit.next.clone());
+        }
+        let prev = page_pixmap(f, f.prev_page, text, w, h);
+        let next = page_pixmap(f, f.page, text, w, h);
+        *slot = Some(SwipeCache { key, prev: prev.clone(), next: next.clone() });
+        (prev, next)
+    })
 }
 
 fn swipe_dir(f: &ViewFrame) -> f32 {

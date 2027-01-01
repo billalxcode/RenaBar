@@ -208,9 +208,6 @@ impl Runtime {
 
     fn on_cursor_moved(&mut self, position: PhysicalPosition<f64>) {
         self.cursor = position;
-        if self.state.mode == Mode::Expanded && self.peek.hovered {
-            self.dirty = true;
-        }
         let Some(start_x) = self.swipe.drag_start_x else { return };
         let dx = (position.x - start_x) / self.window.inner().scale_factor();
         if dx <= -28.0 {

@@ -1,6 +1,13 @@
+use std::cell::RefCell;
 use tiny_skia::{
     Color, FillRule, GradientStop, Mask, Paint, Path, PathBuilder, Pixmap, Point, RadialGradient, SpreadMode, Transform,
 };
+
+type MaskKey = (u32, u32, u32, u32, u32, u32, u32);
+
+thread_local! {
+    static MASK_CACHE: RefCell<Option<(MaskKey, Mask)>> = const { RefCell::new(None) };
+}
 
 pub type Rgb = (u8, u8, u8);
 
@@ -17,12 +24,29 @@ pub struct BackdropSpec {
 }
 
 pub fn paint_aurora(pm: &mut Pixmap, scale: f32, spec: &BackdropSpec) {
-    let Some(mask) = build_mask(pm.width(), pm.height(), scale, spec) else { return };
+    let key = mask_key(pm, spec);
+    MASK_CACHE.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        if slot.as_ref().is_none_or(|(k, _)| *k != key) {
+            let Some(m) = build_mask(pm.width(), pm.height(), scale, spec) else { return };
+            *slot = Some((key, m));
+        }
+        if let Some((_, mask)) = slot.as_ref() {
+            draw_layers(pm, scale, spec, mask);
+        }
+    });
+}
+
+fn mask_key(pm: &Pixmap, s: &BackdropSpec) -> MaskKey {
+    (pm.width(), pm.height(), s.x.to_bits(), s.w.to_bits(), s.h.to_bits(), s.ear.to_bits(), s.rad.to_bits())
+}
+
+fn draw_layers(pm: &mut Pixmap, scale: f32, spec: &BackdropSpec, mask: &Mask) {
     let (ax, ay) =
         (spec.x + spec.w * (0.34 + 0.18 * spec.phase.sin()), spec.h * (0.38 + 0.18 * (spec.phase * 0.7).cos()));
-    paint_glow(pm, scale, (ax, ay), spec.w * 0.48, (1.4, 0.75), spec.accent, 34, &mask);
+    paint_glow(pm, scale, (ax, ay), spec.w * 0.48, (1.4, 0.75), spec.accent, 34, mask);
     let (sx, sy) = spotlight_pos(spec);
-    paint_glow(pm, scale, (sx, sy), spec.w * 0.36, (1.0, 1.0), shift_hue(spec.accent), 28, &mask);
+    paint_glow(pm, scale, (sx, sy), spec.w * 0.36, (1.0, 1.0), shift_hue(spec.accent), 28, mask);
 }
 
 fn spotlight_pos(spec: &BackdropSpec) -> (f32, f32) {
