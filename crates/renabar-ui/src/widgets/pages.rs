@@ -1,9 +1,10 @@
 use super::canvas::Canvas;
-use super::components::{bar_chart, icon_tile, progress_bar, ring_value};
+use super::components::{bar_chart, progress_bar, ring_value};
+use super::icons;
 use super::math::{content_width, grid_col_center, list_row_y, pct_to_frac, right_edge};
 use super::theme::*;
 use crate::port::ViewFrame;
-use renabar_core::CustomWidget;
+use renabar_core::{BtDevice, CustomWidget};
 
 pub fn paint_rings_page(c: &mut Canvas, f: &ViewFrame) {
     let pal = ThemePalette::for_appearance(f.appearance);
@@ -27,31 +28,50 @@ fn draw_stat_ring(c: &mut Canvas, idx: usize, (name, val): (&str, &str), (col, f
 pub fn paint_bluetooth_page(c: &mut Canvas, f: &ViewFrame) {
     let pal = ThemePalette::for_appearance(f.appearance);
     c.text_b("Devices", EXP_PAD_X, EXP_PAD_Y, 15.0, pal.ink);
-    paint_wifi_badge(c, f.telemetry.wifi.as_deref(), pal);
-    let devs = &f.telemetry.bluetooth;
-    if devs.is_empty() {
-        c.text_fit("No Bluetooth devices connected", EXP_PAD_X, 50.0, 13.0, pal.sub, content_width(EXP_W, EXP_PAD_X));
-        return;
+    let col_w = content_width(EXP_W, EXP_PAD_X) / 4.0;
+    draw_wifi_slot(c, grid_col_center(EXP_PAD_X, col_w, 0), f.telemetry.wifi.as_deref(), pal);
+    for (i, dev) in f.telemetry.bluetooth.iter().take(3).enumerate() {
+        draw_bt_slot(c, grid_col_center(EXP_PAD_X, col_w, i + 1), dev, pal);
     }
-    for (i, dev) in devs.iter().enumerate() {
-        draw_bt_row(c, i, &dev.name, dev.battery_pct, pal);
+    if f.telemetry.bluetooth.is_empty() {
+        draw_bt_empty(c, grid_col_center(EXP_PAD_X, col_w, 1), pal);
     }
 }
 
-fn paint_wifi_badge(c: &mut Canvas, wifi: Option<&str>, pal: ThemePalette) {
-    let (label, col) = match wifi {
-        Some(name) => (format!("Wi-Fi: {name}"), pal.ok),
-        None => ("Wi-Fi: Off".into(), pal.sub),
+fn draw_wifi_slot(c: &mut Canvas, cx: f32, wifi: Option<&str>, pal: ThemePalette) {
+    let (cy, r) = (68.0, 21.0);
+    let (col, frac, lbl) = match wifi {
+        Some(name) => (pal.ok, 1.0, name),
+        None => (pal.sub, 0.0, "Off"),
     };
-    c.text_r(&label, right_edge(EXP_W, EXP_PAD_X) - 36.0, EXP_PAD_Y + 2.0, 11.5, col);
+    ring_value(c, cx, cy, r, 4.5, col, frac);
+    icons::wifi(c, cx, cy, 22.0, col);
+    c.text_c(lbl, cx, cy + 28.0, 11.0, pal.ink);
 }
 
-fn draw_bt_row(c: &mut Canvas, idx: usize, name: &str, pct: Option<u8>, pal: ThemePalette) {
-    let y = list_row_y(38.0, 30.0, idx);
-    icon_tile(c, EXP_PAD_X, y, 24.0, TEAL);
-    c.text_fit(name, EXP_PAD_X + 34.0, y + 5.0, 12.5, pal.ink, 220.0);
-    let (lbl, col) = pct.map_or_else(|| ("Connected".into(), pal.accent), |p| (format!("{p}%"), pal.ok));
-    c.text_rb(&lbl, right_edge(EXP_W, EXP_PAD_X), y + 5.0, 12.5, col);
+fn draw_bt_slot(c: &mut Canvas, cx: f32, dev: &BtDevice, pal: ThemePalette) {
+    let (cy, r) = (68.0, 21.0);
+    let (col, frac) = dev.battery_pct.map_or((pal.accent, 1.0), |p| (pal.ok, pct_to_frac(p)));
+    ring_value(c, cx, cy, r, 4.5, col, frac);
+    paint_bt_icon(c, cx, cy, &dev.name, col);
+    let label = dev.battery_pct.map_or_else(|| dev.name.clone(), |p| format!("{p}%"));
+    c.text_c(&label, cx, cy + 28.0, 11.0, pal.ink);
+}
+
+fn draw_bt_empty(c: &mut Canvas, cx: f32, pal: ThemePalette) {
+    let cy = 68.0;
+    ring_value(c, cx, cy, 21.0, 4.5, pal.sub, 0.0);
+    icons::bluetooth(c, cx, cy, 22.0, pal.sub);
+    c.text_c("None", cx, cy + 28.0, 11.0, pal.sub);
+}
+
+fn paint_bt_icon(c: &mut Canvas, cx: f32, cy: f32, name: &str, col: Rgb) {
+    let low = name.to_ascii_lowercase();
+    if low.contains("pod") || low.contains("head") || low.contains("beats") || low.contains("sony") {
+        icons::headphones(c, cx, cy, 22.0, col);
+    } else {
+        icons::bluetooth(c, cx, cy, 22.0, col);
+    }
 }
 
 pub fn paint_agenda_page(c: &mut Canvas, f: &ViewFrame) {

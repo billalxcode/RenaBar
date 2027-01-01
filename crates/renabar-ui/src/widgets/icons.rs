@@ -118,6 +118,27 @@ pub fn stop_square(c: &mut Canvas, cx: f32, cy: f32, s: f32, col: Rgb) {
     c.rrect(cx - s * 0.24, cy - s * 0.24, s * 0.48, s * 0.48, 2.0, col);
 }
 
+pub fn wifi(c: &mut Canvas, cx: f32, cy: f32, s: f32, col: Rgb) {
+    c.arc(cx, cy + s * 0.24, s * 0.5, s * 0.09, col, -48.0, 48.0);
+    c.arc(cx, cy + s * 0.24, s * 0.3, s * 0.09, col, -48.0, 48.0);
+    c.circle(cx, cy + s * 0.24, s * 0.08, col);
+}
+
+pub fn bluetooth(c: &mut Canvas, cx: f32, cy: f32, s: f32, col: Rgb) {
+    let (dx, dy) = (s * 0.22, s * 0.34);
+    c.line(cx, cy - dy, cx, cy + dy, s * 0.09, col);
+    c.line(cx, cy - dy, cx + dx, cy - dy * 0.4, s * 0.09, col);
+    c.line(cx + dx, cy - dy * 0.4, cx - dx, cy + dy * 0.45, s * 0.09, col);
+    c.line(cx, cy + dy, cx + dx, cy + dy * 0.4, s * 0.09, col);
+    c.line(cx + dx, cy + dy * 0.4, cx - dx, cy - dy * 0.45, s * 0.09, col);
+}
+
+pub fn headphones(c: &mut Canvas, cx: f32, cy: f32, s: f32, col: Rgb) {
+    c.arc(cx, cy + s * 0.04, s * 0.34, s * 0.09, col, -90.0, 90.0);
+    c.rrect(cx - s * 0.42, cy + s * 0.02, s * 0.16, s * 0.3, 4.0, col);
+    c.rrect(cx + s * 0.26, cy + s * 0.02, s * 0.16, s * 0.3, 4.0, col);
+}
+
 pub fn sun(c: &mut Canvas, cx: f32, cy: f32, s: f32, col: Rgb) {
     c.circle(cx, cy, s * 0.2, col);
     for i in 0..8 {
