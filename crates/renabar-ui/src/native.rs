@@ -1,6 +1,8 @@
 use crate::port::{UiError, WindowPort};
 use renabar_core::PanelSize;
-use tao::dpi::{LogicalSize, PhysicalPosition};
+use tao::dpi::LogicalSize;
+#[cfg(not(target_os = "macos"))]
+use tao::dpi::PhysicalPosition;
 use tao::event_loop::EventLoopWindowTarget;
 use tao::window::{Window, WindowBuilder};
 
@@ -43,6 +45,14 @@ fn base_builder(size: PanelSize) -> WindowBuilder {
 }
 
 fn center_top(window: &Window, size: PanelSize) {
+    #[cfg(target_os = "macos")]
+    crate::macos::position_top_flush(window, size);
+    #[cfg(not(target_os = "macos"))]
+    center_top_fallback(window, size);
+}
+
+#[cfg(not(target_os = "macos"))]
+fn center_top_fallback(window: &Window, size: PanelSize) {
     let Some(monitor) = window.current_monitor() else {
         return;
     };
@@ -72,8 +82,7 @@ fn platform_builder(builder: WindowBuilder) -> WindowBuilder {
 
 #[cfg(target_os = "macos")]
 fn apply_platform_window(window: &Window) {
-    use tao::platform::macos::WindowExtMacOS;
-    window.set_has_shadow(false);
+    crate::macos::configure_window(window);
 }
 
 #[cfg(not(target_os = "macos"))]

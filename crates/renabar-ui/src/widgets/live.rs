@@ -24,25 +24,26 @@ pub fn render_live(frame: &ViewFrame, text: &mut TextRenderer) -> Pixmap {
 
 fn compact(c: &mut Canvas, f: &ViewFrame) {
     let (w, h) = (f.size.width as f32, f.size.height as f32);
-    c.rrect(1.0, 1.0, w - 2.0, h - 2.0, h / 2.0, BLACK);
-    c.rrect_stroke(1.0, 1.0, w - 2.0, h - 2.0, h / 2.0, BORDER, 1.0);
+    c.fill_rect(1.0, 0.0, w - 2.0, h / 2.0, BLACK);
+    c.rrect(1.0, 0.0, w - 2.0, h - 1.0, 14.0, BLACK);
+    c.rrect_stroke(1.0, -14.0, w - 2.0, h + 13.0, 14.0, BORDER, 1.0);
     compact_indicator(c, f);
-    c.text_fit(&f.title, 36.0, 17.0, 12.5, INK, 150.0);
+    c.text_fit(&f.title, 36.0, 11.0, 12.0, INK, 150.0);
     chevron(c);
 }
 
 fn compact_indicator(c: &mut Canvas, f: &ViewFrame) {
     if f.playing {
-        equalizer(c, 22.0, 24.0);
+        equalizer(c, 22.0, 18.0);
         return;
     }
     if f.has_note() {
-        c.circle(22.0, 24.0, 4.5, GREEN);
+        c.circle(22.0, 18.0, 4.0, GREEN);
     }
 }
 
 fn equalizer(c: &mut Canvas, cx: f32, cy: f32) {
-    let bars = [7.0, 13.0, 9.0];
+    let bars = [6.0, 11.0, 8.0];
     for (i, h) in bars.iter().enumerate() {
         let x = cx - 8.0 + i as f32 * 7.0;
         c.rrect(x, cy - h / 2.0, 4.0, *h, 2.0, GREEN);
@@ -50,14 +51,15 @@ fn equalizer(c: &mut Canvas, cx: f32, cy: f32) {
 }
 
 fn chevron(c: &mut Canvas) {
-    c.line(190.0, 21.0, 195.0, 26.0, 2.0, SUB);
-    c.line(195.0, 26.0, 200.0, 21.0, 2.0, SUB);
+    c.line(190.0, 15.0, 195.0, 20.0, 2.0, SUB);
+    c.line(195.0, 20.0, 200.0, 15.0, 2.0, SUB);
 }
 
 fn expanded(c: &mut Canvas, f: &ViewFrame) {
     let (w, h) = (f.size.width as f32, f.size.height as f32);
-    c.rrect(1.0, 1.0, w - 2.0, h - 2.0, 30.0, BLACK);
-    c.rrect_stroke(1.0, 1.0, w - 2.0, h - 2.0, 30.0, BORDER, 1.0);
+    c.fill_rect(1.0, 0.0, w - 2.0, 26.0, BLACK);
+    c.rrect(1.0, 0.0, w - 2.0, h - 1.0, 26.0, BLACK);
+    c.rrect_stroke(1.0, -26.0, w - 2.0, h + 25.0, 26.0, BORDER, 1.0);
     c.text_b("RenaBar", 20.0, 18.0, 16.0, INK);
     note_panel(c, f);
     c.text_fit(&f.track_line, 20.0, 102.0, 11.5, SUB, 320.0);

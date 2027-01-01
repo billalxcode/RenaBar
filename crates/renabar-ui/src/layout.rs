@@ -29,7 +29,7 @@ fn compact_frame(state: &State) -> ViewFrame {
     let mut frame = empty_frame(PanelSize::COMPACT, Mode::Compact);
     frame.title = compact_title(state);
     frame.playing = state.track.playing;
-    frame.buttons.push(button(ActionId::Toggle, "", 0.0, 0.0, 220.0, 48.0, false));
+    frame.buttons.push(button(ActionId::Toggle, "", 0.0, 0.0, 220.0, 36.0, false));
     frame
 }
 

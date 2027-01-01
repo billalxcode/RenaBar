@@ -14,3 +14,8 @@ cosmic-text.workspace = true
 fontdb.workspace = true
 pollster = "0.4"
 raw-window-handle = "0.6"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", features = ["NSWindow", "NSScreen", "NSRunningApplication", "NSResponder"] }
+objc2-foundation = { version = "0.3.2", features = ["NSGeometry"] }

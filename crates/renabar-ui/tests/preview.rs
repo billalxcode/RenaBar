@@ -9,9 +9,9 @@ fn alpha_at(pixmap: &tiny_skia::Pixmap, x: u32, y: u32) -> u8 {
 #[test]
 fn compact_preview_has_transparent_corners_and_solid_body() {
     let pixmap = render_preview(&State::default());
-    assert_eq!((pixmap.width(), pixmap.height()), (440, 96));
+    assert_eq!((pixmap.width(), pixmap.height()), (440, 72));
     assert_eq!(alpha_at(&pixmap, 0, 0), 0);
-    assert!(alpha_at(&pixmap, 220, 48) > 200);
+    assert!(alpha_at(&pixmap, 220, 36) > 200);
 }
 
 #[test]
