@@ -32,6 +32,7 @@ impl Runtime {
         let window = create_window(event_loop, size)?;
         let painter = WgpuPainter::new(window.inner(), (size.width, size.height))?;
         let worker = WorkerHandle::spawn(production_ports(), event_loop.create_proxy());
+        crate::feed::spawn(event_loop.create_proxy());
         Ok(Self::init(window, painter, worker, size))
     }
 

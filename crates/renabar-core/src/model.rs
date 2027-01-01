@@ -55,6 +55,7 @@ pub enum Msg {
     Toggle,
     Collapse,
     DemoNote,
+    PushNote(Note),
     DismissNote,
     Media(MediaAction),
     MediaResult(String),

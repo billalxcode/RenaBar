@@ -26,6 +26,7 @@ impl State {
             Msg::Toggle => self.on_toggle(),
             Msg::Collapse => self.on_collapse(),
             Msg::DemoNote => self.on_demo_note(),
+            Msg::PushNote(note) => self.on_push_note(note),
             Msg::DismissNote => self.on_dismiss_note(),
             other => self.update_rest(other),
         }
@@ -60,10 +61,15 @@ impl State {
 
     fn on_demo_note(&mut self) -> Intent {
         let note = Note::demo();
-        self.status = note.title.clone();
-        self.notes.push(note.clone());
-        self.mode = Mode::Expanded;
+        let _ = self.on_push_note(note.clone());
         Intent::SystemNote(note)
+    }
+
+    fn on_push_note(&mut self, note: Note) -> Intent {
+        self.status = note.title.clone();
+        self.notes.push(note);
+        self.mode = Mode::Expanded;
+        Intent::None
     }
 
     fn on_dismiss_note(&mut self) -> Intent {
