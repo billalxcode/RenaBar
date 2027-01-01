@@ -38,6 +38,11 @@ impl<'a> Canvas<'a> {
         self.pm.fill_path(&path, &paint(solid(c)), FillRule::Winding, Transform::identity(), None);
     }
 
+    pub fn notch_shell(&mut self, x: f32, y: f32, w: f32, h: f32, ear: f32, rad: f32, c: Rgb) {
+        let path = notch_path(x, y, w, h, ear, rad, self.s);
+        self.pm.fill_path(&path, &paint(solid(c)), FillRule::Winding, Transform::identity(), None);
+    }
+
     pub fn rrect_a(&mut self, x: f32, y: f32, w: f32, h: f32, rad: f32, c: Rgb, alpha: u8) {
         let path = rounded_path(x, y, w, h, rad, self.s);
         self.pm.fill_path(
@@ -167,6 +172,15 @@ impl<'a> Canvas<'a> {
         let transform = Transform::from_row(sx, 0.0, 0.0, sy, x * self.s, y * self.s);
         self.pm.draw_pixmap(0, 0, pm.as_ref(), &tiny_skia::PixmapPaint::default(), transform, Some(&mask));
     }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_pixmap_notched(&mut self, pm: &Pixmap, x: f32, y: f32, w: f32, h: f32, ear: f32, rad: f32) {
+        let Some(mut mask) = tiny_skia::Mask::new(self.pm.width(), self.pm.height()) else { return };
+        mask.fill_path(&notch_path(0.0, 0.0, w, h, ear, rad, self.s), FillRule::Winding, true, Transform::identity());
+        let (sx, sy) = ((w * self.s) / pm.width() as f32, (h * self.s) / pm.height() as f32);
+        let transform = Transform::from_row(sx, 0.0, 0.0, sy, x * self.s, y * self.s);
+        self.pm.draw_pixmap(0, 0, pm.as_ref(), &tiny_skia::PixmapPaint::default(), transform, Some(&mask));
+    }
 }
 
 fn paint(c: Color) -> Paint<'static> {
@@ -185,6 +199,31 @@ fn marquee_curve(phase: f32) -> f32 {
         return 1.0;
     }
     1.0 - (p - 0.85) / 0.15
+}
+
+fn notch_path(x: f32, y: f32, w: f32, h: f32, ear: f32, rad: f32, s: f32) -> tiny_skia::Path {
+    let (x, y, w, h) = (x * s, y * s, w * s, h * s);
+    let (e, r) = ((ear * s).min(w / 4.0), (rad * s).min(h / 2.0));
+    let mut b = PathBuilder::new();
+    notch_top(&mut b, x, y, w, e);
+    b.line_to(x + w - e, y + h - r);
+    notch_bottom(&mut b, x + e, y + h, w - e * 2.0, r);
+    b.line_to(x + e, y + e);
+    b.quad_to(x + e, y, x, y);
+    b.close();
+    b.finish().expect("notch path")
+}
+
+fn notch_top(b: &mut PathBuilder, x: f32, y: f32, w: f32, e: f32) {
+    b.move_to(x, y);
+    b.line_to(x + w, y);
+    b.quad_to(x + w - e, y, x + w - e, y + e);
+}
+
+fn notch_bottom(b: &mut PathBuilder, x: f32, bottom: f32, inner_w: f32, r: f32) {
+    b.quad_to(x + inner_w, bottom, x + inner_w - r, bottom);
+    b.line_to(x + r, bottom);
+    b.quad_to(x, bottom, x, bottom - r);
 }
 
 fn rounded_path(x: f32, y: f32, w: f32, h: f32, r: f32, s: f32) -> tiny_skia::Path {

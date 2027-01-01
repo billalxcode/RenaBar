@@ -30,8 +30,8 @@ fn render_swipe(f: &ViewFrame, text: &mut TextRenderer, w: u32, h: u32) -> Pixma
     let mut c = Canvas::new(text, w, h, RENDER_SCALE);
     paint_expanded_shell(&mut c, f.size.width as f32, f.size.height as f32, ThemePalette::for_appearance(f.appearance));
     let (e, dir) = (ease_out_cubic(f.swipe_progress), swipe_dir(f));
-    c.draw_pixmap(&prev_pm, -dir * e * EXP_W, 0.0, EXP_W, EXP_H);
-    c.draw_pixmap(&next_pm, dir * (1.0 - e) * EXP_W, 0.0, EXP_W, EXP_H);
+    c.draw_pixmap_notched(&prev_pm, -dir * e * EXP_W, 0.0, EXP_W, EXP_H, EXP_EAR, EXP_R);
+    c.draw_pixmap_notched(&next_pm, dir * (1.0 - e) * EXP_W, 0.0, EXP_W, EXP_H, EXP_EAR, EXP_R);
     paint_chrome(&mut c, f);
     c.take()
 }
@@ -67,17 +67,13 @@ fn paint_frame(c: &mut Canvas, f: &ViewFrame) {
 fn morph_shell(c: &mut Canvas, t: f32, pal: ThemePalette) {
     let e = ease_out_cubic(t);
     let (w, h, r) = (lerp(COMPACT_W, EXP_W, e), lerp(COMPACT_H, EXP_H, e), lerp(COMPACT_R, EXP_R, e));
-    let x = center_x(EXP_W, w);
-    c.fill_rect(x + 1.0, 0.0, w - 2.0, (h / 2.0).min(r), pal.bg);
-    c.rrect(x + 1.0, 0.0, w - 2.0, h - 1.0, r, pal.bg);
-    c.rrect_stroke(x + 1.0, -r, w - 2.0, h + r - 1.0, r, pal.border, 1.0);
+    let ear = lerp(COMPACT_EAR, EXP_EAR, e);
+    c.notch_shell(center_x(EXP_W, w), 0.0, w, h, ear, r, pal.bg);
 }
 
 fn compact(c: &mut Canvas, f: &ViewFrame, pal: ThemePalette) {
     let (w, h) = (f.size.width as f32, f.size.height as f32);
-    c.fill_rect(1.0, 0.0, w - 2.0, h / 2.0, pal.bg);
-    c.rrect(1.0, 0.0, w - 2.0, h - 1.0, COMPACT_R, pal.bg);
-    c.rrect_stroke(1.0, -COMPACT_R, w - 2.0, h + COMPACT_R - 1.0, COMPACT_R, pal.border, 1.0);
+    c.notch_shell(0.0, 0.0, w, h, COMPACT_EAR, COMPACT_R, pal.bg);
     compact_indicator(c, f, pal);
     let right_limit = COMPACT_W - COMPACT_PAD_X - COMPACT_CHEVRON_W - COMPACT_TEXT_GAP;
     let tx = if f.playing || f.has_note() { COMPACT_TEXT_IND_X } else { COMPACT_PAD_X };
@@ -118,9 +114,7 @@ fn expanded(c: &mut Canvas, f: &ViewFrame, pal: ThemePalette) {
 }
 
 fn paint_expanded_shell(c: &mut Canvas, w: f32, h: f32, pal: ThemePalette) {
-    c.fill_rect(1.0, 0.0, w - 2.0, 26.0, pal.bg);
-    c.rrect(1.0, 0.0, w - 2.0, h - 1.0, EXP_R, pal.bg);
-    c.rrect_stroke(1.0, -EXP_R, w - 2.0, h + EXP_R - 1.0, EXP_R, pal.border, 1.0);
+    c.notch_shell(0.0, 0.0, w, h, EXP_EAR, EXP_R, pal.bg);
 }
 
 fn paint_page(c: &mut Canvas, f: &ViewFrame, page: usize) {
