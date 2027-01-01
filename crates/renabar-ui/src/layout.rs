@@ -71,6 +71,7 @@ fn fill_track(frame: &mut ViewFrame, state: &State) {
     frame.track_artist = state.track.artist.clone();
     frame.track_line = format!("{}, {}", state.track.title, state.track.artist);
     frame.playing = state.track.playing;
+    frame.artwork = state.track.artwork.clone();
 }
 
 fn fill_note(frame: &mut ViewFrame, state: &State) {

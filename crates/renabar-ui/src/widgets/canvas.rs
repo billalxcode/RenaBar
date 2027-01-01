@@ -159,6 +159,14 @@ impl<'a> Canvas<'a> {
         let transform = Transform::from_row(sx, 0.0, 0.0, sy, x * self.s, y * self.s);
         self.pm.draw_pixmap(0, 0, pm.as_ref(), &tiny_skia::PixmapPaint::default(), transform, None);
     }
+
+    pub fn draw_pixmap_rounded(&mut self, pm: &Pixmap, x: f32, y: f32, w: f32, h: f32, rad: f32) {
+        let Some(mut mask) = tiny_skia::Mask::new(self.pm.width(), self.pm.height()) else { return };
+        mask.fill_path(&rounded_path(x, y, w, h, rad, self.s), FillRule::Winding, true, Transform::identity());
+        let (sx, sy) = ((w * self.s) / pm.width() as f32, (h * self.s) / pm.height() as f32);
+        let transform = Transform::from_row(sx, 0.0, 0.0, sy, x * self.s, y * self.s);
+        self.pm.draw_pixmap(0, 0, pm.as_ref(), &tiny_skia::PixmapPaint::default(), transform, Some(&mask));
+    }
 }
 
 fn paint(c: Color) -> Paint<'static> {

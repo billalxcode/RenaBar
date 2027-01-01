@@ -24,11 +24,12 @@ pub struct Track {
     pub title: String,
     pub artist: String,
     pub playing: bool,
+    pub artwork: Option<Vec<u8>>,
 }
 
 impl Track {
     pub fn idle() -> Self {
-        Self { title: "Nothing playing".into(), artist: "No active player".into(), playing: false }
+        Self { title: "Nothing playing".into(), artist: "No active player".into(), playing: false, artwork: None }
     }
 }
 

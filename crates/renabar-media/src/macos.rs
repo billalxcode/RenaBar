@@ -62,29 +62,30 @@ impl<R: CommandRunner> MacOsMedia<R> {
             return None;
         }
         let (title, artist) = clean_browser_meta(parts[0].trim(), parts[1].trim());
-        Some(Track { title, artist, playing: parts[2].trim() == "playing" })
+        Some(Track { title, artist, playing: parts[2].trim() == "playing", artwork: None })
     }
 
     pub fn parse_media_control(json: &str) -> Option<Track> {
         let title = json_str(json, "title")?;
         let playing = json.contains("\"playing\":true") || json.contains("\"playing\": true");
-        let artist = json_str(json, "artist").filter(|s| !s.is_empty()).unwrap_or_else(|| "Now Playing".into());
+        let artist = media_control_artist(json);
         let (title, artist) = clean_browser_meta(&title, &artist);
-        Some(Track { title, artist, playing })
+        let artwork = json_str(json, "artworkData").and_then(|b64| decode_base64(&b64.replace("\\/", "/")));
+        Some(Track { title, artist, playing, artwork })
     }
 
     fn poll_media_control(&self) -> Option<Track> {
-        let out = self.runner.run("media-control", &["get"]).ok()?;
+        let out = self.runner.run(media_control_bin(), &["get"]).ok()?;
         Self::parse_media_control(&out)
     }
 
     fn control_media_control(&self, action: MediaAction) -> Result<String, MediaError> {
         let cmd = match action {
             MediaAction::Toggle => "toggle-play-pause",
-            MediaAction::Next => "next",
-            MediaAction::Previous => "previous",
+            MediaAction::Next => "next-track",
+            MediaAction::Previous => "previous-track",
         };
-        self.runner.run("media-control", &[cmd])?;
+        self.runner.run(media_control_bin(), &[cmd])?;
         Ok(format!("Now Playing: {cmd}"))
     }
 
@@ -129,13 +130,66 @@ fn clean_browser_meta(raw_title: &str, raw_artist: &str) -> (String, String) {
     (raw_title.into(), raw_artist.into())
 }
 
+fn media_control_bin() -> &'static str {
+    for p in ["/opt/homebrew/bin/media-control", "/usr/local/bin/media-control"] {
+        if std::path::Path::new(p).exists() {
+            return p;
+        }
+    }
+    "media-control"
+}
+
+fn media_control_artist(json: &str) -> String {
+    if let Some(a) = json_str(json, "artist").filter(|s| !s.is_empty()) {
+        return a;
+    }
+    if let Some(a) = json_str(json, "album").filter(|s| !s.is_empty()) {
+        return a;
+    }
+    if let Some(b) = json_str(json, "bundleIdentifier").and_then(|s| s.rsplit('.').next().map(str::to_string)) {
+        return b;
+    }
+    "Now Playing".into()
+}
+
 fn json_str(json: &str, key: &str) -> Option<String> {
     let pat = format!("\"{key}\":");
     let start = json.find(&pat)? + pat.len();
-    let rest = json[start..].trim_start();
-    let inner = rest.strip_prefix('"')?;
-    let end = inner.find('"')?;
-    Some(inner[..end].replace("\\\"", "\""))
+    let inner = json[start..].trim_start().strip_prefix('"')?;
+    let mut esc = false;
+    for (i, ch) in inner.char_indices() {
+        if !esc && ch == '"' {
+            return Some(inner[..i].replace("\\\"", "\""));
+        }
+        esc = ch == '\\' && !esc;
+    }
+    None
+}
+
+fn decode_base64(input: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(input.len() * 3 / 4);
+    let (mut buf, mut bits) = (0u32, 0u8);
+    for b in input.bytes().filter(|b| !b.is_ascii_whitespace() && *b != b'=') {
+        let val = b64_val(b)?;
+        buf = (buf << 6) | val as u32;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((buf >> bits) as u8);
+        }
+    }
+    Some(out)
+}
+
+fn b64_val(b: u8) -> Option<u8> {
+    match b {
+        b'A'..=b'Z' => Some(b - b'A'),
+        b'a'..=b'z' => Some(b - b'a' + 26),
+        b'0'..=b'9' => Some(b - b'0' + 52),
+        b'+' => Some(62),
+        b'/' => Some(63),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
@@ -146,13 +200,24 @@ mod tests {
     fn parses_youtube_browser_tab() {
         let track =
             MacOsMedia::<crate::SystemRunner>::parse_track("Lo-fi Beats - YouTube\tGoogle Chrome\tplaying").unwrap();
-        assert_eq!(track, Track { title: "Lo-fi Beats".into(), artist: "YouTube".into(), playing: true });
+        assert_eq!(
+            track,
+            Track { title: "Lo-fi Beats".into(), artist: "YouTube".into(), playing: true, artwork: None }
+        );
     }
 
     #[test]
     fn parses_media_control_json() {
-        let json = r#"{"title":"Bohemian Rhapsody","artist":"Queen","playing":true}"#;
+        let json = r#"{"title":"Bohemian \"Live\"","artist":"","bundleIdentifier":"com.aeri.Music","artworkData":"AQID","playing":true}"#;
         let track = MacOsMedia::<crate::SystemRunner>::parse_media_control(json).unwrap();
-        assert_eq!(track, Track { title: "Bohemian Rhapsody".into(), artist: "Queen".into(), playing: true });
+        assert_eq!(
+            track,
+            Track {
+                title: "Bohemian \"Live\"".into(),
+                artist: "Music".into(),
+                playing: true,
+                artwork: Some(vec![1, 2, 3])
+            }
+        );
     }
 }

@@ -256,7 +256,8 @@ impl Runtime {
     }
 
     fn tick_equalizer(&mut self) -> bool {
-        if !self.state.track.playing || self.state.mode != Mode::Compact {
+        let on_media = self.state.mode == Mode::Compact || self.state.page == 0;
+        if !self.state.track.playing || !on_media {
             return false;
         }
         if self.eq.last_tick.elapsed() >= EQ_MS {

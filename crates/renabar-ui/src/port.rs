@@ -56,6 +56,7 @@ pub struct ViewFrame {
     pub track_line: String,
     pub status: String,
     pub playing: bool,
+    pub artwork: Option<Vec<u8>>,
     pub morph: f32,
     pub eq_phase: f32,
     pub marquee_phase: f32,

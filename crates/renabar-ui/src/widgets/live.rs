@@ -134,14 +134,32 @@ fn paint_chrome(c: &mut Canvas, f: &ViewFrame) {
 }
 
 fn paint_media_page(c: &mut Canvas, f: &ViewFrame) {
-    let (cx, cy) = (EXP_PAD_X + TILE_SIZE / 2.0, EXP_PAD_Y + TILE_SIZE / 2.0);
-    icon_tile(c, EXP_PAD_X, EXP_PAD_Y, TILE_SIZE, BLUE);
-    icons::play(c, cx + 2.0, cy, 24.0, INK);
-    let max_w = EXP_W - HEADER_TEXT_X - EXP_PAD_X - CHROME_BTN - EXP_GAP;
-    c.text_fit(&f.track_title, HEADER_TEXT_X, EXP_PAD_Y + 6.0, 15.0, INK, max_w);
-    c.text_fit(&f.track_artist, HEADER_TEXT_X, EXP_PAD_Y + 28.0, 12.5, SUB, max_w);
+    paint_media_tile(c, f);
+    paint_media_meta(c, f);
     let status_w = EXP_W - EXP_PAD_X * 2.0 - MEDIA_SM * 2.0 - MEDIA_LG - EXP_GAP * 3.0;
     c.text_fit(&f.status, EXP_PAD_X, ROW_CY - 6.0, 11.5, SUB, status_w);
+}
+
+fn paint_media_tile(c: &mut Canvas, f: &ViewFrame) {
+    if let Some(pm) = f.artwork.as_deref().and_then(super::artwork::decode_artwork) {
+        c.draw_pixmap_rounded(&pm, EXP_PAD_X, EXP_PAD_Y, TILE_SIZE, TILE_SIZE, 12.0);
+        return;
+    }
+    let (cx, cy) = (EXP_PAD_X + TILE_SIZE / 2.0, EXP_PAD_Y + TILE_SIZE / 2.0);
+    icon_tile(c, EXP_PAD_X, EXP_PAD_Y, TILE_SIZE, if f.playing { GREEN } else { BLUE });
+    if f.playing {
+        return equalizer(c, cx, cy, f.eq_phase);
+    }
+    icons::play(c, cx + 2.0, cy, 24.0, INK);
+}
+
+fn paint_media_meta(c: &mut Canvas, f: &ViewFrame) {
+    let max_w = EXP_W - HEADER_TEXT_X - EXP_PAD_X - CHROME_BTN - EXP_GAP;
+    let (dot_col, state_lbl) = if f.playing { (GREEN, "Playing") } else { (SUB, "Idle") };
+    c.circle(HEADER_TEXT_X + 4.0, EXP_PAD_Y + 4.0, 3.5, dot_col);
+    c.text_fit(state_lbl, HEADER_TEXT_X + 13.0, EXP_PAD_Y - 2.0, 11.0, dot_col, max_w - 13.0);
+    c.text_marquee(&f.track_title, HEADER_TEXT_X, EXP_PAD_Y + 14.0, 15.0, INK, max_w, f.marquee_phase);
+    c.text_fit(&f.track_artist, HEADER_TEXT_X, EXP_PAD_Y + 36.0, 12.5, SUB, max_w);
 }
 
 fn paint_note_page(c: &mut Canvas, f: &ViewFrame) {
