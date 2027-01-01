@@ -1,0 +1,20 @@
+[package]
+name = "renabar-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "renabar"
+path = "src/main.rs"
+
+[lib]
+name = "renabar_app"
+path = "src/lib.rs"
+
+[dependencies]
+renabar-core.workspace = true
+renabar-media.workspace = true
+renabar-notify.workspace = true
+renabar-ui.workspace = true
+tao.workspace = true

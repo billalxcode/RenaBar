@@ -1,0 +1,16 @@
+[package]
+name = "renabar-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+renabar-core.workspace = true
+thiserror.workspace = true
+tao.workspace = true
+wgpu.workspace = true
+tiny-skia.workspace = true
+cosmic-text.workspace = true
+fontdb.workspace = true
+pollster = "0.4"
+raw-window-handle = "0.6"

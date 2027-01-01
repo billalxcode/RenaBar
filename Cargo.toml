@@ -1,0 +1,27 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/renabar-core",
+    "crates/renabar-media",
+    "crates/renabar-notify",
+    "crates/renabar-ui",
+    "crates/renabar-app",
+]
+default-members = ["crates/renabar-app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+renabar-core = { path = "crates/renabar-core" }
+renabar-media = { path = "crates/renabar-media" }
+renabar-notify = { path = "crates/renabar-notify" }
+renabar-ui = { path = "crates/renabar-ui" }
+thiserror = "2"
+tao = "0.38"
+wgpu = "31"
+tiny-skia = "0.12"
+cosmic-text = "0.19"
+fontdb = "0.23"
