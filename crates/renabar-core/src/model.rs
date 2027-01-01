@@ -100,5 +100,5 @@ pub struct PanelSize {
 
 impl PanelSize {
     pub const COMPACT: Self = Self { width: 220, height: 36 };
-    pub const EXPANDED: Self = Self { width: 400, height: 200 };
+    pub const EXPANDED: Self = Self { width: 400, height: 168 };
 }

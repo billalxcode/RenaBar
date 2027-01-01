@@ -134,39 +134,37 @@ fn paint_chrome(c: &mut Canvas, f: &ViewFrame) {
 }
 
 fn paint_media_page(c: &mut Canvas, f: &ViewFrame) {
-    let tile_y = EXP_PAD_Y + 2.0;
-    let (cx, cy) = (EXP_PAD_X + TILE_SIZE / 2.0, tile_y + TILE_SIZE / 2.0);
-    icon_tile(c, EXP_PAD_X, tile_y, TILE_SIZE, BLUE);
+    let (cx, cy) = (EXP_PAD_X + TILE_SIZE / 2.0, EXP_PAD_Y + TILE_SIZE / 2.0);
+    icon_tile(c, EXP_PAD_X, EXP_PAD_Y, TILE_SIZE, BLUE);
     icons::play(c, cx + 2.0, cy, 24.0, INK);
     let max_w = EXP_W - HEADER_TEXT_X - EXP_PAD_X - CHROME_BTN - EXP_GAP;
-    c.text_fit(&f.track_title, HEADER_TEXT_X, EXP_PAD_Y + 8.0, 15.0, INK, max_w);
-    c.text_fit(&f.track_artist, HEADER_TEXT_X, EXP_PAD_Y + 30.0, 12.5, SUB, max_w);
+    c.text_fit(&f.track_title, HEADER_TEXT_X, EXP_PAD_Y + 6.0, 15.0, INK, max_w);
+    c.text_fit(&f.track_artist, HEADER_TEXT_X, EXP_PAD_Y + 28.0, 12.5, SUB, max_w);
     let status_w = EXP_W - EXP_PAD_X * 2.0 - MEDIA_SM * 2.0 - MEDIA_LG - EXP_GAP * 3.0;
     c.text_fit(&f.status, EXP_PAD_X, ROW_CY - 6.0, 11.5, SUB, status_w);
 }
 
 fn paint_note_page(c: &mut Canvas, f: &ViewFrame) {
-    let tile_y = EXP_PAD_Y + 2.0;
-    let (cx, cy) = (EXP_PAD_X + TILE_SIZE / 2.0, tile_y + TILE_SIZE / 2.0);
+    let (cx, cy) = (EXP_PAD_X + TILE_SIZE / 2.0, EXP_PAD_Y + TILE_SIZE / 2.0);
     let accent = if f.has_note() { GREEN } else { PANEL_2 };
-    icon_tile(c, EXP_PAD_X, tile_y, TILE_SIZE, accent);
+    icon_tile(c, EXP_PAD_X, EXP_PAD_Y, TILE_SIZE, accent);
     if f.has_note() {
         c.circle(cx, cy, 8.0, GREEN);
         return note_panel(c, f);
     }
-    c.text_fit("No notifications", HEADER_TEXT_X, EXP_PAD_Y + 8.0, 15.0, INK, 220.0);
-    c.text_fit("Listening on macOS & /tmp/renabar.sock", HEADER_TEXT_X, EXP_PAD_Y + 30.0, 12.0, SUB, 240.0);
+    c.text_fit("No notifications", HEADER_TEXT_X, EXP_PAD_Y + 6.0, 15.0, INK, 220.0);
+    c.text_fit("Listening on macOS & /tmp/renabar.sock", HEADER_TEXT_X, EXP_PAD_Y + 28.0, 12.0, SUB, 240.0);
 }
 
 fn note_panel(c: &mut Canvas, f: &ViewFrame) {
     let top_w = EXP_W - HEADER_TEXT_X - EXP_PAD_X - CHROME_BTN * 2.0 - 20.0;
     let body_w = EXP_W - HEADER_TEXT_X - EXP_PAD_X;
-    c.text_fit(&f.note_source, HEADER_TEXT_X, EXP_PAD_Y - 2.0, 11.0, BLUE_2, top_w);
-    c.text_fit(&f.note_title, HEADER_TEXT_X, EXP_PAD_Y + 14.0, 14.5, INK, top_w);
+    c.text_fit(&f.note_source, HEADER_TEXT_X, EXP_PAD_Y, 11.0, BLUE_2, top_w);
+    c.text_fit(&f.note_title, HEADER_TEXT_X, EXP_PAD_Y + 16.0, 14.5, INK, top_w);
     let (l1, l2) = split_two_lines(&f.note_body, 38);
-    c.text_fit(&l1, HEADER_TEXT_X, EXP_PAD_Y + 34.0, 12.0, SUB, body_w);
+    c.text_fit(&l1, HEADER_TEXT_X, EXP_PAD_Y + 38.0, 12.0, SUB, body_w);
     if !l2.is_empty() {
-        c.text_fit(&l2, HEADER_TEXT_X, EXP_PAD_Y + 50.0, 12.0, SUB, body_w);
+        c.text_fit(&l2, HEADER_TEXT_X, EXP_PAD_Y + 54.0, 12.0, SUB, body_w);
     }
 }
 
