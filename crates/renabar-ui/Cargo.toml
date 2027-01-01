@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 renabar-core.workspace = true
+renabar-backdrop.workspace = true
 thiserror.workspace = true
 tao.workspace = true
 wgpu.workspace = true

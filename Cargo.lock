@@ -1738,6 +1738,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "renabar-backdrop"
+version = "0.1.0"
+dependencies = [
+ "tiny-skia",
+]
+
+[[package]]
 name = "renabar-core"
 version = "0.1.0"
 
@@ -1767,6 +1774,7 @@ dependencies = [
  "objc2-foundation",
  "pollster",
  "raw-window-handle",
+ "renabar-backdrop",
  "renabar-core",
  "tao",
  "thiserror 2.0.30",

@@ -37,10 +37,9 @@ fn render_morph(f: &ViewFrame, text: &mut TextRenderer, w: u32, h: u32) -> Pixma
     let (cx, ear) = (center_x(EXP_W, cw), lerp(COMPACT_EAR, EXP_EAR, e));
     let content = morph_content(f, text, w, h);
     let mut c = Canvas::new(text, w, h, RENDER_SCALE);
-    c.notch_shell(cx, 0.0, cw, ch, ear, cr, ThemePalette::for_appearance(f.appearance).bg);
+    paint_shell_backdrop(&mut c, f, (cx, cw, ch), (ear, cr));
     let dx = if f.morph < 0.35 { center_x(EXP_W, COMPACT_W) } else { 0.0 };
-    let alpha = morph_alpha(f.morph);
-    c.draw_pixmap_morph(&content, dx, (cx, cw, ch, ear, cr), alpha);
+    c.draw_pixmap_morph(&content, dx, (cx, cw, ch, ear, cr), morph_alpha(f.morph));
     c.take()
 }
 
@@ -64,7 +63,7 @@ fn render_swipe(f: &ViewFrame, text: &mut TextRenderer, w: u32, h: u32) -> Pixma
     let prev_pm = page_pixmap(f, f.prev_page, text, w, h);
     let next_pm = page_pixmap(f, f.page, text, w, h);
     let mut c = Canvas::new(text, w, h, RENDER_SCALE);
-    paint_expanded_shell(&mut c, f.size.width as f32, f.size.height as f32, ThemePalette::for_appearance(f.appearance));
+    paint_shell_backdrop(&mut c, f, (0.0, f.size.width as f32, f.size.height as f32), (EXP_EAR, EXP_R));
     let (e, dir) = (ease_out_cubic(f.swipe_progress), swipe_dir(f));
     c.draw_pixmap_notched(&prev_pm, -dir * e * EXP_W, 0.0, EXP_W, EXP_H, EXP_EAR, EXP_R);
     c.draw_pixmap_notched(&next_pm, dir * (1.0 - e) * EXP_W, 0.0, EXP_W, EXP_H, EXP_EAR, EXP_R);
@@ -137,19 +136,24 @@ fn chevron(c: &mut Canvas, col: Rgb) {
     c.line(x0 + 5.0, cy + 2.0, x0 + COMPACT_CHEVRON_W, cy - 3.0, 2.0, col);
 }
 
-fn expanded(c: &mut Canvas, f: &ViewFrame, pal: ThemePalette) {
-    paint_expanded_shell(c, f.size.width as f32, f.size.height as f32, pal);
+fn expanded(c: &mut Canvas, f: &ViewFrame, _pal: ThemePalette) {
+    paint_shell_backdrop(c, f, (0.0, f.size.width as f32, f.size.height as f32), (EXP_EAR, EXP_R));
     paint_expanded_content(c, f);
+}
+
+fn paint_shell_backdrop(c: &mut Canvas, f: &ViewFrame, (x, w, h): (f32, f32, f32), (ear, rad): (f32, f32)) {
+    let pal = ThemePalette::for_appearance(f.appearance);
+    c.notch_shell(x, 0.0, w, h, ear, rad, pal.bg);
+    let accent = if f.playing { media_art(f, pal).1 } else { pal.accent };
+    let spec =
+        renabar_backdrop::BackdropSpec { x, w, h, ear, rad, bg: pal.bg, accent, phase: f.bg_phase, cursor: f.cursor };
+    renabar_backdrop::paint_aurora(c.pixmap_mut(), RENDER_SCALE, &spec);
 }
 
 fn paint_expanded_content(c: &mut Canvas, f: &ViewFrame) {
     paint_page(c, f, f.page);
     paint_page_buttons(c, f, f.page);
     paint_chrome(c, f);
-}
-
-fn paint_expanded_shell(c: &mut Canvas, w: f32, h: f32, pal: ThemePalette) {
-    c.notch_shell(0.0, 0.0, w, h, EXP_EAR, EXP_R, pal.bg);
 }
 
 fn paint_page(c: &mut Canvas, f: &ViewFrame, page: usize) {

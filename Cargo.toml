@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "crates/renabar-core",
+    "crates/renabar-backdrop",
     "crates/renabar-media",
     "crates/renabar-notify",
     "crates/renabar-ui",
@@ -16,6 +17,7 @@ license = "MIT"
 
 [workspace.dependencies]
 renabar-core = { path = "crates/renabar-core" }
+renabar-backdrop = { path = "crates/renabar-backdrop" }
 renabar-media = { path = "crates/renabar-media" }
 renabar-notify = { path = "crates/renabar-notify" }
 renabar-ui = { path = "crates/renabar-ui" }

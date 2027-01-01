@@ -19,6 +19,10 @@ impl<'a> Canvas<'a> {
         self.pm
     }
 
+    pub fn pixmap_mut(&mut self) -> &mut Pixmap {
+        &mut self.pm
+    }
+
     pub fn scale(&self) -> f32 {
         self.s
     }

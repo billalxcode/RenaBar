@@ -13,6 +13,7 @@ use tao::window::CursorIcon;
 
 const FRAME_MS: Duration = Duration::from_millis(16);
 const EQ_MS: Duration = Duration::from_millis(66);
+const BG_MS: Duration = Duration::from_millis(42);
 const PEEK_SECS: Duration = Duration::from_secs(4);
 
 struct MorphState {
@@ -56,14 +57,16 @@ fn move_toward(cur: f32, target: f32, step: f32) -> f32 {
 struct EqState {
     phase: f32,
     marquee: f32,
+    bg_phase: f32,
     last_tick: Instant,
+    last_bg: Instant,
     last_sec: Instant,
 }
 
 impl EqState {
     fn new() -> Self {
         let now = Instant::now();
-        Self { phase: 0.0, marquee: 0.0, last_tick: now, last_sec: now }
+        Self { phase: 0.0, marquee: 0.0, bg_phase: 0.0, last_tick: now, last_bg: now, last_sec: now }
     }
 }
 
@@ -205,6 +208,9 @@ impl Runtime {
 
     fn on_cursor_moved(&mut self, position: PhysicalPosition<f64>) {
         self.cursor = position;
+        if self.state.mode == Mode::Expanded && self.peek.hovered {
+            self.dirty = true;
+        }
         let Some(start_x) = self.swipe.drag_start_x else { return };
         let dx = (position.x - start_x) / self.window.inner().scale_factor();
         if dx <= -28.0 {
@@ -295,10 +301,22 @@ impl Runtime {
             self.dirty = true;
             return ControlFlow::WaitUntil(Instant::now() + FRAME_MS);
         }
-        if self.tick_equalizer() {
-            return ControlFlow::WaitUntil(Instant::now() + EQ_MS);
+        if self.tick_equalizer() | self.tick_backdrop() {
+            return ControlFlow::WaitUntil(Instant::now() + BG_MS);
         }
         self.idle_control_flow()
+    }
+
+    fn tick_backdrop(&mut self) -> bool {
+        if self.state.mode != Mode::Expanded {
+            return false;
+        }
+        if self.eq.last_bg.elapsed() >= BG_MS {
+            self.eq.bg_phase = (self.eq.bg_phase + 0.03) % std::f32::consts::TAU;
+            self.eq.last_bg = Instant::now();
+            self.dirty = true;
+        }
+        true
     }
 
     fn idle_control_flow(&self) -> ControlFlow {
@@ -420,10 +438,19 @@ impl Runtime {
         (frame.morph, frame.eq_phase, frame.marquee_phase) = (self.morph.current, self.eq.phase, self.eq.marquee);
         (frame.prev_page, frame.swipe_progress, frame.swipe_dir) =
             (self.swipe.prev, self.swipe.progress, self.swipe.dir);
+        (frame.bg_phase, frame.cursor) = (self.eq.bg_phase, self.logical_cursor());
         if self.morph.is_animating() {
             frame.size = self.size;
         }
         let _ = self.painter.paint(&frame);
+    }
+
+    fn logical_cursor(&self) -> Option<(f32, f32)> {
+        if !self.peek.hovered {
+            return None;
+        }
+        let s = self.window.inner().scale_factor();
+        Some(((self.cursor.x / s) as f32, (self.cursor.y / s) as f32))
     }
 }
 
