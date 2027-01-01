@@ -16,7 +16,7 @@ const RENDER_SCALE: f32 = 2.0;
 pub fn render_live(frame: &ViewFrame, text: &mut TextRenderer) -> Pixmap {
     let w = (frame.size.width as f32 * RENDER_SCALE) as u32;
     let h = (frame.size.height as f32 * RENDER_SCALE) as u32;
-    if frame.morph > 0.01 && frame.morph < 0.99 {
+    if is_morph_frame(frame) {
         return render_morph(frame, text, w, h);
     }
     if frame.mode == Mode::Expanded && frame.swipe_progress < 0.99 && frame.prev_page != frame.page {
@@ -25,6 +25,10 @@ pub fn render_live(frame: &ViewFrame, text: &mut TextRenderer) -> Pixmap {
     let mut c = Canvas::new(text, w, h, RENDER_SCALE);
     paint_frame(&mut c, frame);
     c.take()
+}
+
+fn is_morph_frame(f: &ViewFrame) -> bool {
+    (f.morph > 0.01 && f.morph < 0.99) || (f.morph <= 0.01 && f.size.width > COMPACT_W as u32)
 }
 
 fn render_morph(f: &ViewFrame, text: &mut TextRenderer, w: u32, h: u32) -> Pixmap {

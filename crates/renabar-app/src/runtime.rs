@@ -421,7 +421,7 @@ impl Runtime {
         (frame.prev_page, frame.swipe_progress, frame.swipe_dir) =
             (self.swipe.prev, self.swipe.progress, self.swipe.dir);
         if self.morph.is_animating() {
-            frame.size = PanelSize::EXPANDED;
+            frame.size = self.size;
         }
         let _ = self.painter.paint(&frame);
     }
