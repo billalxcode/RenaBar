@@ -35,7 +35,7 @@ fn compact_frame(state: &State) -> ViewFrame {
 
 fn compact_title(state: &State) -> String {
     if state.track.playing {
-        return format!("{} — {}", state.track.title, state.track.artist);
+        return format!("{}, {}", state.track.title, state.track.artist);
     }
     if let Some(note) = state.notes.last() {
         return note.title.clone();
@@ -46,7 +46,7 @@ fn compact_title(state: &State) -> String {
 fn expanded_frame(state: &State) -> ViewFrame {
     let mut frame = empty_frame(PanelSize::EXPANDED, Mode::Expanded);
     frame.title = "RenaBar".into();
-    frame.track_line = format!("{} — {}", state.track.title, state.track.artist);
+    frame.track_line = format!("{}, {}", state.track.title, state.track.artist);
     frame.status = state.status.clone();
     frame.playing = state.track.playing;
     fill_note(&mut frame, state);
@@ -65,7 +65,7 @@ fn expanded_buttons(state: &State) -> Vec<ButtonSpec> {
     let mut items = vec![button(ActionId::Collapse, "×", 320.0, 12.0, 28.0, 28.0, false)];
     items.push(note_action(state));
     items.extend(media_buttons(state.track.playing));
-    items.push(button(ActionId::SystemNote, "Notifikasi OS", 214.0, 182.0, 130.0, 34.0, false));
+    items.push(button(ActionId::SystemNote, "Notifikasi OS", 214.0, 174.0, 130.0, 30.0, false));
     items
 }
 

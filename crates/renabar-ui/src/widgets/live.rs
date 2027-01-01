@@ -9,7 +9,7 @@ use renabar_core::{MediaAction, Mode};
 use tiny_skia::Pixmap;
 
 const RENDER_SCALE: f32 = 2.0;
-const BORDER: Rgb = (255, 255, 255);
+const BORDER: Rgb = TRACK;
 
 pub fn render_live(frame: &ViewFrame, text: &mut TextRenderer) -> Pixmap {
     let w = (frame.size.width as f32 * RENDER_SCALE) as u32;
@@ -36,8 +36,9 @@ fn compact_indicator(c: &mut Canvas, f: &ViewFrame) {
         equalizer(c, 22.0, 24.0);
         return;
     }
-    let color = if f.has_note() { GREEN } else { BLUE_2 };
-    c.circle(22.0, 24.0, 4.5, color);
+    if f.has_note() {
+        c.circle(22.0, 24.0, 4.5, GREEN);
+    }
 }
 
 fn equalizer(c: &mut Canvas, cx: f32, cy: f32) {
@@ -63,7 +64,7 @@ fn expanded(c: &mut Canvas, f: &ViewFrame) {
     for button in &f.buttons {
         paint_button(c, button, f.playing);
     }
-    c.text_fit(&f.status, 20.0, 196.0, 10.5, FAINT, 180.0);
+    c.text_fit(&f.status, 20.0, 183.0, 10.5, SUB, 180.0);
 }
 
 fn note_panel(c: &mut Canvas, f: &ViewFrame) {

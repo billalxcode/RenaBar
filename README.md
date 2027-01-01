@@ -29,17 +29,17 @@ The running island and the 12-card gallery share one widget kit:
 
 ### SOLID mapping
 
-- **Single responsibility** — each crate owns one concern; `layout` only
+- **Single responsibility**: each crate owns one concern; `layout` only
   builds frames/hit rects, `widgets/live` + `widgets/cards` only paint them,
   `paint` only drives the GPU.
-- **Open/closed** — add a platform or a new quick action without touching the
+- **Open/closed**: add a platform or a new quick action without touching the
   state machine; extend `Msg`/`Intent` and the frame layout.
-- **Liskov substitution** — `MediaGateway` and `Notifier` trait objects are
+- **Liskov substitution**: `MediaGateway` and `Notifier` trait objects are
   interchangeable (production shell or tests).
-- **Interface segregation** — small ports (`CommandRunner`, `ShellRunner`,
+- **Interface segregation**: small ports (`CommandRunner`, `ShellRunner`,
   `MediaGateway`, `Notifier`, `Painter`, `WindowPort`) instead of one fat
   platform interface.
-- **Dependency inversion** — the controller depends on port traits; concrete
+- **Dependency inversion**: the controller depends on port traits; concrete
   shell/process adapters are wired only in `wiring.rs`.
 
 ### Function size gate
@@ -102,11 +102,11 @@ cargo run -p renabar-app -- --gallery gallery
 
 The kit lives in `crates/renabar-ui/src/widgets/`:
 
-- `theme.rs` — color/radius/size tokens from the reference board
-- `canvas.rs` — scale-aware 2D canvas (rounded rects, rings/arcs, paths, text)
-- `components.rs` — card surface + shadow, pills, ring stats, bar chart, avatars
-- `icons.rs` — monochrome vector icon set (no emoji in the chrome)
-- `cards/` — one small module per reference card, registered in `cards/mod.rs`
+- `theme.rs`: color/radius/size tokens from the reference board
+- `canvas.rs`: scale-aware 2D canvas (rounded rects, rings/arcs, paths, text)
+- `components.rs`: card surface + shadow, pills, ring stats, bar chart, avatars
+- `icons.rs`: monochrome vector icon set (no emoji in the chrome)
+- `cards/`: one small module per reference card, registered in `cards/mod.rs`
 
 Each card is pure painting over the CPU `Pixmap`; the live island reuses the
 identical primitives, so the running app and the gallery share one visual

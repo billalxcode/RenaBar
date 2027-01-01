@@ -9,7 +9,7 @@ pub struct NativeWindow {
 }
 
 impl NativeWindow {
-    pub fn create(target: &EventLoopWindowTarget<()>, size: PanelSize) -> Result<Self, UiError> {
+    pub fn create<T>(target: &EventLoopWindowTarget<T>, size: PanelSize) -> Result<Self, UiError> {
         let window = platform_builder(base_builder(size)).build(target).map_err(|e| UiError::Window(e.to_string()))?;
         apply_platform_window(&window);
         center_top(&window, size);
@@ -46,10 +46,10 @@ fn center_top(window: &Window, size: PanelSize) {
     let Some(monitor) = window.current_monitor() else {
         return;
     };
-    let screen = monitor.size();
-    let origin = monitor.position();
-    let x = origin.x + (screen.width as i32 - size.width as i32) / 2;
-    let y = origin.y + 28;
+    let scale = window.scale_factor();
+    let phys_w = (size.width as f64 * scale).round() as i32;
+    let x = monitor.position().x + (monitor.size().width as i32 - phys_w) / 2;
+    let y = monitor.position().y + (36.0 * scale).round() as i32;
     window.set_outer_position(PhysicalPosition::new(x, y));
 }
 

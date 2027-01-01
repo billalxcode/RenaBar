@@ -46,7 +46,7 @@ pub struct Track {
 
 impl Track {
     pub fn idle() -> Self {
-        Self { title: "Nothing playing".into(), artist: "Spotify / Apple Music".into(), playing: false }
+        Self { title: "Nothing playing".into(), artist: "No active player".into(), playing: false }
     }
 }
 

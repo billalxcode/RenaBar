@@ -58,7 +58,7 @@ impl Controller {
     }
 }
 
-fn map_action(action: ActionId) -> Msg {
+pub fn map_action(action: ActionId) -> Msg {
     match action {
         ActionId::Toggle => Msg::Toggle,
         ActionId::Collapse => Msg::Collapse,
