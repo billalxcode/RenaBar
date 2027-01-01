@@ -17,7 +17,7 @@ fn compact_preview_has_transparent_corners_and_solid_body() {
 #[test]
 fn expanded_preview_grows_and_renders_content() {
     let mut state = State::default();
-    let _ = state.update(Msg::DemoNote);
+    let _ = state.update(Msg::Toggle);
     let pixmap = render_preview(&state);
     assert_eq!((pixmap.width(), pixmap.height()), (800, 400));
     assert_eq!(alpha_at(&pixmap, 0, 0), 0);

@@ -1,7 +1,7 @@
 use crate::wiring::Ports;
-use renabar_core::{Intent, MediaAction, Msg, Note, Track};
+use renabar_core::{Intent, MediaAction, Msg, Track};
 use renabar_media::MediaGateway;
-use renabar_notify::{Notification, Notifier};
+use renabar_notify::Notifier;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 use tao::event_loop::EventLoopProxy;
@@ -29,28 +29,22 @@ impl WorkerHandle {
 fn run_worker(
     rx: mpsc::Receiver<Intent>,
     media: Box<dyn MediaGateway>,
-    notifier: Box<dyn Notifier>,
+    _notifier: Box<dyn Notifier>,
     proxy: EventLoopProxy<Msg>,
 ) {
     let mut last = Track::idle();
     poll_if_changed(&*media, &proxy, &mut last);
     loop {
         match rx.recv_timeout(POLL_INTERVAL) {
-            Ok(intent) => handle_intent(intent, &*media, &*notifier, &proxy, &mut last),
+            Ok(intent) => handle_intent(intent, &*media, &proxy, &mut last),
             Err(RecvTimeoutError::Timeout) => poll_if_changed(&*media, &proxy, &mut last),
             Err(RecvTimeoutError::Disconnected) => break,
         }
     }
 }
 
-fn handle_intent(
-    intent: Intent,
-    media: &dyn MediaGateway,
-    notifier: &dyn Notifier,
-    proxy: &EventLoopProxy<Msg>,
-    last: &mut Track,
-) {
-    if let Some(msg) = execute_intent(intent, media, notifier, last) {
+fn handle_intent(intent: Intent, media: &dyn MediaGateway, proxy: &EventLoopProxy<Msg>, last: &mut Track) {
+    if let Some(msg) = execute_intent(intent, media, last) {
         let _ = proxy.send_event(msg);
     }
 }
@@ -63,12 +57,11 @@ fn poll_if_changed(media: &dyn MediaGateway, proxy: &EventLoopProxy<Msg>, last: 
     }
 }
 
-fn execute_intent(intent: Intent, media: &dyn MediaGateway, notifier: &dyn Notifier, last: &mut Track) -> Option<Msg> {
+fn execute_intent(intent: Intent, media: &dyn MediaGateway, last: &mut Track) -> Option<Msg> {
     match intent {
         Intent::None => None,
         Intent::Media(action) => Some(run_media(media, action)),
         Intent::PollTrack => poll_track(media, last),
-        Intent::SystemNote(note) => Some(run_notify(notifier, note)),
     }
 }
 
@@ -81,13 +74,4 @@ fn poll_track(media: &dyn MediaGateway, last: &mut Track) -> Option<Msg> {
 fn run_media(media: &dyn MediaGateway, action: MediaAction) -> Msg {
     let result = media.control(action).unwrap_or_else(|e| e.to_string());
     Msg::MediaResult(result)
-}
-
-fn run_notify(notifier: &dyn Notifier, note: Note) -> Msg {
-    let notification = Notification { title: note.title, body: note.body };
-    let text = match notifier.notify(&notification) {
-        Ok(()) => "Notifikasi OS terkirim".to_string(),
-        Err(e) => format!("Notifikasi OS: {e}"),
-    };
-    Msg::SystemNoteResult(text)
 }

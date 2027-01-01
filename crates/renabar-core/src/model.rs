@@ -19,24 +19,6 @@ pub struct Note {
     pub source: String,
 }
 
-impl Note {
-    pub fn demo() -> Self {
-        Self {
-            title: "Build selesai".into(),
-            body: "RenaBar siap menampilkan notifikasi & quick action".into(),
-            source: "renabar".into(),
-        }
-    }
-
-    pub fn system() -> Self {
-        Self {
-            title: "Halo dari RenaBar".into(),
-            body: "Notifikasi sistem dikirim dari quick action".into(),
-            source: "renabar".into(),
-        }
-    }
-}
-
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Track {
     pub title: String,
@@ -50,18 +32,46 @@ impl Track {
     }
 }
 
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct SystemStats {
+    pub battery_pct: Option<u8>,
+    pub cpu_pct: u8,
+    pub mem_pct: u8,
+    pub disk_pct: u8,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BtDevice {
+    pub name: String,
+    pub battery_pct: u8,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AgendaItem {
+    pub title: String,
+    pub time: String,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct DeviceSnapshot {
+    pub stats: SystemStats,
+    pub bluetooth: Vec<BtDevice>,
+    pub agenda: Vec<AgendaItem>,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Msg {
     Toggle,
     Collapse,
-    DemoNote,
+    NextPage,
+    PrevPage,
+    SelectPage(usize),
     PushNote(Note),
     DismissNote,
     Media(MediaAction),
     MediaResult(String),
     TrackResult(Track),
-    SystemNote,
-    SystemNoteResult(String),
+    TelemetryResult(DeviceSnapshot),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -69,7 +79,6 @@ pub enum Intent {
     None,
     Media(MediaAction),
     PollTrack,
-    SystemNote(Note),
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]

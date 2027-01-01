@@ -8,7 +8,8 @@ mod components;
 mod gallery;
 mod icons;
 mod live;
-mod theme;
+mod pages;
+pub(crate) mod theme;
 
 pub use gallery::{render_all, render_gallery};
 pub use live::render_live;

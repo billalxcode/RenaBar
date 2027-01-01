@@ -1,7 +1,7 @@
 //! Live RenaBar island painted with the reference widget kit.
 
 use super::canvas::Canvas;
-use super::components::{icon_tile, pill_button, solid_button};
+use super::components::{dots, icon_tile};
 use super::icons;
 use super::theme::*;
 use crate::port::{ActionId, ButtonSpec, ViewFrame};
@@ -15,8 +15,30 @@ const BORDER: Rgb = TRACK;
 pub fn render_live(frame: &ViewFrame, text: &mut TextRenderer) -> Pixmap {
     let w = (frame.size.width as f32 * RENDER_SCALE) as u32;
     let h = (frame.size.height as f32 * RENDER_SCALE) as u32;
+    if frame.mode == Mode::Expanded && frame.swipe_progress < 0.99 && frame.prev_page != frame.page {
+        return render_swipe(frame, text, w, h);
+    }
     let mut c = Canvas::new(text, w, h, RENDER_SCALE);
     paint_frame(&mut c, frame);
+    c.take()
+}
+
+fn render_swipe(f: &ViewFrame, text: &mut TextRenderer, w: u32, h: u32) -> Pixmap {
+    let prev_pm = page_pixmap(f, f.prev_page, text, w, h);
+    let next_pm = page_pixmap(f, f.page, text, w, h);
+    let mut c = Canvas::new(text, w, h, RENDER_SCALE);
+    paint_expanded_shell(&mut c, f.size.width as f32, f.size.height as f32);
+    let e = 1.0 - (1.0 - f.swipe_progress).powi(3);
+    let dir = if f.page > f.prev_page { 1.0 } else { -1.0 };
+    c.draw_pixmap(&prev_pm, -dir * e * EXP_W, 0.0, EXP_W, EXP_H);
+    c.draw_pixmap(&next_pm, dir * (1.0 - e) * EXP_W, 0.0, EXP_W, EXP_H);
+    paint_chrome(&mut c, f);
+    c.take()
+}
+
+fn page_pixmap(f: &ViewFrame, page: usize, text: &mut TextRenderer, w: u32, h: u32) -> Pixmap {
+    let mut c = Canvas::new(text, w, h, RENDER_SCALE);
+    paint_page(&mut c, f, page);
     c.take()
 }
 
@@ -33,10 +55,10 @@ fn paint_frame(c: &mut Canvas, f: &ViewFrame) {
 
 fn morph_shell(c: &mut Canvas, t: f32) {
     let e = 1.0 - (1.0 - t).powi(3);
-    let w = 220.0 + (400.0 - 220.0) * e;
-    let h = 36.0 + (200.0 - 36.0) * e;
-    let r = 14.0 + (38.0 - 14.0) * e;
-    let x = (400.0 - w) / 2.0;
+    let w = COMPACT_W + (EXP_W - COMPACT_W) * e;
+    let h = COMPACT_H + (EXP_H - COMPACT_H) * e;
+    let r = COMPACT_R + (EXP_R - COMPACT_R) * e;
+    let x = (EXP_W - w) / 2.0;
     c.fill_rect(x + 1.0, 0.0, w - 2.0, (h / 2.0).min(r), BLACK);
     c.rrect(x + 1.0, 0.0, w - 2.0, h - 1.0, r, BLACK);
     c.rrect_stroke(x + 1.0, -r, w - 2.0, h + r - 1.0, r, BORDER, 1.0);
@@ -45,21 +67,23 @@ fn morph_shell(c: &mut Canvas, t: f32) {
 fn compact(c: &mut Canvas, f: &ViewFrame) {
     let (w, h) = (f.size.width as f32, f.size.height as f32);
     c.fill_rect(1.0, 0.0, w - 2.0, h / 2.0, BLACK);
-    c.rrect(1.0, 0.0, w - 2.0, h - 1.0, 14.0, BLACK);
-    c.rrect_stroke(1.0, -14.0, w - 2.0, h + 13.0, 14.0, BORDER, 1.0);
+    c.rrect(1.0, 0.0, w - 2.0, h - 1.0, COMPACT_R, BLACK);
+    c.rrect_stroke(1.0, -COMPACT_R, w - 2.0, h + COMPACT_R - 1.0, COMPACT_R, BORDER, 1.0);
     compact_indicator(c, f);
-    let (tx, mw) = if f.playing || f.has_note() { (36.0, 150.0) } else { (20.0, 166.0) };
-    c.text_marquee(&f.title, tx, 11.0, 12.0, INK, mw, f.marquee_phase);
+    let right_limit = COMPACT_W - COMPACT_PAD_X - COMPACT_CHEVRON_W - COMPACT_TEXT_GAP;
+    let tx = if f.playing || f.has_note() { COMPACT_TEXT_IND_X } else { COMPACT_PAD_X };
+    c.text_marquee(&f.title, tx, 11.0, 12.0, INK, right_limit - tx, f.marquee_phase);
     chevron(c);
 }
 
 fn compact_indicator(c: &mut Canvas, f: &ViewFrame) {
+    let cy = COMPACT_H / 2.0;
     if f.playing {
-        equalizer(c, 22.0, 18.0, f.eq_phase);
+        equalizer(c, COMPACT_IND_X, cy, f.eq_phase);
         return;
     }
     if f.has_note() {
-        c.circle(22.0, 18.0, 4.0, GREEN);
+        c.circle(COMPACT_IND_X, cy, 4.0, GREEN);
     }
 }
 
@@ -73,51 +97,75 @@ fn equalizer(c: &mut Canvas, cx: f32, cy: f32, phase: f32) {
 }
 
 fn chevron(c: &mut Canvas) {
-    c.line(190.0, 15.0, 195.0, 20.0, 2.0, SUB);
-    c.line(195.0, 20.0, 200.0, 15.0, 2.0, SUB);
+    let x0 = COMPACT_W - COMPACT_PAD_X - COMPACT_CHEVRON_W;
+    let cy = COMPACT_H / 2.0;
+    c.line(x0, cy - 3.0, x0 + 5.0, cy + 2.0, 2.0, SUB);
+    c.line(x0 + 5.0, cy + 2.0, x0 + COMPACT_CHEVRON_W, cy - 3.0, 2.0, SUB);
 }
 
 fn expanded(c: &mut Canvas, f: &ViewFrame) {
-    let (w, h) = (f.size.width as f32, f.size.height as f32);
+    paint_expanded_shell(c, f.size.width as f32, f.size.height as f32);
+    paint_page(c, f, f.page);
+    paint_chrome(c, f);
+}
+
+fn paint_expanded_shell(c: &mut Canvas, w: f32, h: f32) {
     c.fill_rect(1.0, 0.0, w - 2.0, 26.0, BLACK);
-    c.rrect(1.0, 0.0, w - 2.0, h - 1.0, 38.0, BLACK);
-    c.rrect_stroke(1.0, -38.0, w - 2.0, h + 37.0, 38.0, BORDER, 1.0);
-    expanded_header(c, f);
-    expanded_mid(c, f);
+    c.rrect(1.0, 0.0, w - 2.0, h - 1.0, EXP_R, BLACK);
+    c.rrect_stroke(1.0, -EXP_R, w - 2.0, h + EXP_R - 1.0, EXP_R, BORDER, 1.0);
+}
+
+fn paint_page(c: &mut Canvas, f: &ViewFrame, page: usize) {
+    match page {
+        0 => paint_media_page(c, f),
+        1 => paint_note_page(c, f),
+        2 => super::pages::paint_rings_page(c, f),
+        3 => super::pages::paint_bluetooth_page(c, f),
+        _ => super::pages::paint_agenda_page(c, f),
+    }
+}
+
+fn paint_chrome(c: &mut Canvas, f: &ViewFrame) {
     for button in &f.buttons {
         paint_button(c, button, f.playing);
     }
+    dots(c, EXP_W / 2.0, EXP_H - 12.0, f.page_count, f.page);
 }
 
-fn expanded_header(c: &mut Canvas, f: &ViewFrame) {
-    let accent = if f.has_note() { GREEN } else { BLUE };
-    icon_tile(c, 24.0, 22.0, 58.0, accent);
-    if f.has_note() {
-        c.circle(53.0, 51.0, 8.0, GREEN);
-        note_panel(c, f);
-        return;
-    }
-    icons::play(c, 55.0, 51.0, 24.0, INK);
-    c.text_fit(&f.track_title, 96.0, 28.0, 15.0, INK, 244.0);
-    c.text_fit(&f.track_artist, 96.0, 50.0, 12.5, SUB, 244.0);
+fn paint_media_page(c: &mut Canvas, f: &ViewFrame) {
+    let tile_y = EXP_PAD_Y + 2.0;
+    let (cx, cy) = (EXP_PAD_X + TILE_SIZE / 2.0, tile_y + TILE_SIZE / 2.0);
+    icon_tile(c, EXP_PAD_X, tile_y, TILE_SIZE, BLUE);
+    icons::play(c, cx + 2.0, cy, 24.0, INK);
+    let max_w = EXP_W - HEADER_TEXT_X - EXP_PAD_X - CHROME_BTN - EXP_GAP;
+    c.text_fit(&f.track_title, HEADER_TEXT_X, EXP_PAD_Y + 8.0, 15.0, INK, max_w);
+    c.text_fit(&f.track_artist, HEADER_TEXT_X, EXP_PAD_Y + 30.0, 12.5, SUB, max_w);
+    let status_w = EXP_W - EXP_PAD_X * 2.0 - MEDIA_SM * 2.0 - MEDIA_LG - EXP_GAP * 3.0;
+    c.text_fit(&f.status, EXP_PAD_X, ROW_CY - 6.0, 11.5, SUB, status_w);
 }
 
-fn expanded_mid(c: &mut Canvas, f: &ViewFrame) {
+fn paint_note_page(c: &mut Canvas, f: &ViewFrame) {
+    let tile_y = EXP_PAD_Y + 2.0;
+    let (cx, cy) = (EXP_PAD_X + TILE_SIZE / 2.0, tile_y + TILE_SIZE / 2.0);
+    let accent = if f.has_note() { GREEN } else { PANEL_2 };
+    icon_tile(c, EXP_PAD_X, tile_y, TILE_SIZE, accent);
     if f.has_note() {
-        c.text_fit(&f.track_line, 24.0, 104.0, 12.0, SUB, 232.0);
-        c.text_fit(&f.status, 266.0, 104.0, 11.0, SUB, 110.0);
-        return;
+        c.circle(cx, cy, 8.0, GREEN);
+        return note_panel(c, f);
     }
-    c.text_fit(&f.status, 168.0, 105.0, 11.5, SUB, 208.0);
+    c.text_fit("No notifications", HEADER_TEXT_X, EXP_PAD_Y + 8.0, 15.0, INK, 220.0);
+    c.text_fit("Listening on macOS & /tmp/renabar.sock", HEADER_TEXT_X, EXP_PAD_Y + 30.0, 12.0, SUB, 240.0);
 }
 
 fn note_panel(c: &mut Canvas, f: &ViewFrame) {
-    c.text_fit(&f.note_source, 96.0, 18.0, 11.0, BLUE_2, 208.0);
-    c.text_fit(&f.note_title, 96.0, 34.0, 14.5, INK, 208.0);
+    let top_w = EXP_W - HEADER_TEXT_X - EXP_PAD_X - CHROME_BTN * 2.0 - 20.0;
+    let body_w = EXP_W - HEADER_TEXT_X - EXP_PAD_X;
+    c.text_fit(&f.note_source, HEADER_TEXT_X, EXP_PAD_Y - 2.0, 11.0, BLUE_2, top_w);
+    c.text_fit(&f.note_title, HEADER_TEXT_X, EXP_PAD_Y + 14.0, 14.5, INK, top_w);
     let (l1, l2) = split_two_lines(&f.note_body, 38);
-    c.text_fit(&l1, 96.0, 54.0, 12.0, SUB, 280.0);
+    c.text_fit(&l1, HEADER_TEXT_X, EXP_PAD_Y + 34.0, 12.0, SUB, body_w);
     if !l2.is_empty() {
-        c.text_fit(&l2, 96.0, 70.0, 12.0, SUB, 280.0);
+        c.text_fit(&l2, HEADER_TEXT_X, EXP_PAD_Y + 50.0, 12.0, SUB, body_w);
     }
 }
 
@@ -133,13 +181,10 @@ fn split_two_lines(text: &str, max_chars: usize) -> (String, String) {
 }
 
 fn paint_button(c: &mut Canvas, b: &ButtonSpec, playing: bool) {
-    let r = &b.rect;
     match b.id {
-        ActionId::Toggle => {}
+        ActionId::Toggle | ActionId::SelectPage(_) => {}
         ActionId::Collapse => circle_chrome(c, b, PANEL_2, |c, x, y, s| icons::close(c, x, y, s, INK)),
         ActionId::DismissNote => circle_chrome(c, b, PANEL, |c, x, y, s| icons::close(c, x, y, s, SUB)),
-        ActionId::DemoNote => pill_button(c, r.x, r.y, r.w, r.h, &b.label, BLUE, BLUE_2),
-        ActionId::SystemNote => solid_button(c, r.x, r.y, r.w, r.h, &b.label, PANEL_2),
         ActionId::Media(action) => media_button(c, b, action, playing),
     }
 }
@@ -159,7 +204,7 @@ fn media_button(c: &mut Canvas, b: &ButtonSpec, action: MediaAction, playing: bo
     let cx = b.rect.x + b.rect.w / 2.0;
     let cy = b.rect.y + b.rect.h / 2.0;
     let primary = matches!(action, MediaAction::Toggle);
-    let d = if primary { 48.0 } else { 44.0 };
+    let d = if primary { MEDIA_LG } else { MEDIA_SM };
     let fill = if primary { BLUE } else { PANEL };
     c.circle(cx, cy, d / 2.0, fill);
     media_icon(c, cx, cy, action, playing, d);

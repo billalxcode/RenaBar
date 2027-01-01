@@ -1,17 +1,17 @@
-use renabar_core::{Intent, MediaAction, Msg, Note, State};
+use renabar_core::{Intent, MediaAction, Msg, State};
 use renabar_media::MediaGateway;
-use renabar_notify::{Notification, Notifier};
+use renabar_notify::Notifier;
 use renabar_ui::ActionId;
 
 pub struct Controller {
     state: State,
     media: Box<dyn MediaGateway>,
-    notifier: Box<dyn Notifier>,
+    _notifier: Box<dyn Notifier>,
 }
 
 impl Controller {
     pub fn new(media: Box<dyn MediaGateway>, notifier: Box<dyn Notifier>) -> Self {
-        Self { state: State::default(), media, notifier }
+        Self { state: State::default(), media, _notifier: notifier }
     }
 
     pub fn state(&self) -> &State {
@@ -28,7 +28,6 @@ impl Controller {
             Intent::None => {}
             Intent::Media(action) => self.run_media(action),
             Intent::PollTrack => self.run_poll(),
-            Intent::SystemNote(note) => self.run_notify(note),
         }
     }
 
@@ -43,28 +42,14 @@ impl Controller {
         };
         let _ = self.state.update(Msg::TrackResult(track));
     }
-
-    fn run_notify(&mut self, note: Note) {
-        let notification = Notification { title: note.title, body: note.body };
-        let result = self.notify_result(&notification);
-        let _ = self.state.update(Msg::SystemNoteResult(result));
-    }
-
-    fn notify_result(&self, note: &Notification) -> String {
-        match self.notifier.notify(note) {
-            Ok(()) => "Notifikasi OS terkirim".to_string(),
-            Err(e) => format!("Notifikasi OS: {e}"),
-        }
-    }
 }
 
 pub fn map_action(action: ActionId) -> Msg {
     match action {
         ActionId::Toggle => Msg::Toggle,
         ActionId::Collapse => Msg::Collapse,
-        ActionId::DemoNote => Msg::DemoNote,
+        ActionId::SelectPage(idx) => Msg::SelectPage(idx),
         ActionId::DismissNote => Msg::DismissNote,
         ActionId::Media(action) => Msg::Media(action),
-        ActionId::SystemNote => Msg::SystemNote,
     }
 }

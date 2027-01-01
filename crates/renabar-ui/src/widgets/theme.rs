@@ -5,6 +5,29 @@ pub const CARD_H: f32 = 200.0;
 pub const CARD_R: f32 = 38.0;
 pub const SHADOW_M: f32 = 26.0;
 
+pub const COMPACT_W: f32 = 220.0;
+pub const COMPACT_H: f32 = 36.0;
+pub const COMPACT_R: f32 = 14.0;
+pub const COMPACT_PAD_X: f32 = 20.0;
+pub const COMPACT_IND_X: f32 = 22.0;
+pub const COMPACT_TEXT_IND_X: f32 = 36.0;
+pub const COMPACT_CHEVRON_W: f32 = 10.0;
+pub const COMPACT_TEXT_GAP: f32 = 4.0;
+
+pub const EXP_W: f32 = CARD_W;
+pub const EXP_H: f32 = CARD_H;
+pub const EXP_R: f32 = CARD_R;
+pub const EXP_PAD_X: f32 = 24.0;
+pub const EXP_PAD_Y: f32 = 20.0;
+pub const EXP_GAP: f32 = 12.0;
+pub const TILE_SIZE: f32 = 58.0;
+pub const HEADER_TEXT_X: f32 = EXP_PAD_X + TILE_SIZE + 14.0;
+pub const CHROME_BTN: f32 = 28.0;
+pub const MID_Y: f32 = 98.0;
+pub const MEDIA_SM: f32 = 44.0;
+pub const MEDIA_LG: f32 = 48.0;
+pub const ROW_CY: f32 = 160.0;
+
 pub type Rgb = (u8, u8, u8);
 pub type Rgba = (u8, u8, u8, u8);
 

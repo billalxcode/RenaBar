@@ -1,4 +1,5 @@
 use crate::port::{ActionId, ButtonSpec, Rect, ViewFrame};
+use crate::widgets::theme::*;
 use renabar_core::{MediaAction, Mode, PanelSize, State};
 
 pub fn view_frame(state: &State) -> ViewFrame {
@@ -30,7 +31,7 @@ fn compact_frame(state: &State) -> ViewFrame {
     frame.morph = 0.0;
     frame.title = compact_title(state);
     frame.playing = state.track.playing;
-    frame.buttons.push(button(ActionId::Toggle, "", 0.0, 0.0, 220.0, 36.0, false));
+    frame.buttons.push(button(ActionId::Toggle, "", 0.0, 0.0, COMPACT_W, COMPACT_H, false));
     frame
 }
 
@@ -49,10 +50,19 @@ fn expanded_frame(state: &State) -> ViewFrame {
     frame.morph = 1.0;
     frame.title = "RenaBar".into();
     frame.status = state.status.clone();
+    fill_carousel(&mut frame, state);
     fill_track(&mut frame, state);
     fill_note(&mut frame, state);
     frame.buttons = expanded_buttons(state);
     frame
+}
+
+fn fill_carousel(frame: &mut ViewFrame, state: &State) {
+    frame.page = state.page;
+    frame.page_count = state.page_count;
+    frame.prev_page = state.page;
+    frame.swipe_progress = 1.0;
+    frame.telemetry = state.telemetry.clone();
 }
 
 fn fill_track(frame: &mut ViewFrame, state: &State) {
@@ -70,25 +80,37 @@ fn fill_note(frame: &mut ViewFrame, state: &State) {
 }
 
 fn expanded_buttons(state: &State) -> Vec<ButtonSpec> {
-    let mut items = vec![button(ActionId::Collapse, "×", 348.0, 20.0, 28.0, 28.0, false)];
-    items.push(note_action(state));
-    items.extend(media_buttons(state.track.playing));
-    items.push(button(ActionId::SystemNote, "Notifikasi OS", 24.0, 142.0, 132.0, 36.0, false));
+    let collapse_x = EXP_W - EXP_PAD_X - CHROME_BTN;
+    let mut items = vec![button(ActionId::Collapse, "×", collapse_x, EXP_PAD_Y, CHROME_BTN, CHROME_BTN, false)];
+    if state.page == 0 {
+        items.extend(media_buttons(state.track.playing));
+    } else if !state.notes.is_empty() {
+        let dismiss_x = collapse_x - 8.0 - CHROME_BTN;
+        items.push(button(ActionId::DismissNote, "×", dismiss_x, EXP_PAD_Y, CHROME_BTN, CHROME_BTN, false));
+    }
+    items.extend(dot_buttons(state.page_count));
     items
 }
 
-fn note_action(state: &State) -> ButtonSpec {
-    if state.notes.is_empty() {
-        return button(ActionId::DemoNote, "Demo notifikasi", 24.0, 98.0, 132.0, 28.0, true);
-    }
-    button(ActionId::DismissNote, "×", 312.0, 20.0, 28.0, 28.0, false)
+fn dot_buttons(count: usize) -> Vec<ButtonSpec> {
+    let y = EXP_H - 19.0;
+    (0..count)
+        .map(|i| {
+            let cx = EXP_W / 2.0 + (i as f32 - count as f32 / 2.0) * 12.0 + 6.0;
+            button(ActionId::SelectPage(i), "", cx - 7.0, y, 14.0, 14.0, false)
+        })
+        .collect()
 }
 
 fn media_buttons(playing: bool) -> [ButtonSpec; 3] {
+    let next_x = EXP_W - EXP_PAD_X - MEDIA_SM;
+    let tog_x = next_x - EXP_GAP - MEDIA_LG;
+    let prev_x = tog_x - EXP_GAP - MEDIA_SM;
+    let (sm_y, lg_y) = (ROW_CY - MEDIA_SM / 2.0, ROW_CY - MEDIA_LG / 2.0);
     let icon = if playing { "❚❚" } else { "▶" };
     [
-        button(ActionId::Media(MediaAction::Previous), "◀◀", 216.0, 138.0, 44.0, 44.0, false),
-        button(ActionId::Media(MediaAction::Toggle), icon, 272.0, 136.0, 48.0, 48.0, true),
-        button(ActionId::Media(MediaAction::Next), "▶▶", 332.0, 138.0, 44.0, 44.0, false),
+        button(ActionId::Media(MediaAction::Previous), "◀◀", prev_x, sm_y, MEDIA_SM, MEDIA_SM, false),
+        button(ActionId::Media(MediaAction::Toggle), icon, tog_x, lg_y, MEDIA_LG, MEDIA_LG, true),
+        button(ActionId::Media(MediaAction::Next), "▶▶", next_x, sm_y, MEDIA_SM, MEDIA_SM, false),
     ]
 }

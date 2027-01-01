@@ -1,15 +1,26 @@
-use crate::model::{Intent, MediaAction, Mode, Msg, Note, PanelSize, Track};
+use crate::model::{DeviceSnapshot, Intent, MediaAction, Mode, Msg, Note, PanelSize, Track};
 
 pub struct State {
     pub mode: Mode,
+    pub page: usize,
+    pub page_count: usize,
     pub notes: Vec<Note>,
     pub track: Track,
+    pub telemetry: DeviceSnapshot,
     pub status: String,
 }
 
 impl Default for State {
     fn default() -> Self {
-        Self { mode: Mode::Compact, notes: Vec::new(), track: Track::idle(), status: "Click the pill to expand".into() }
+        Self {
+            mode: Mode::Compact,
+            page: 0,
+            page_count: 5,
+            notes: Vec::new(),
+            track: Track::idle(),
+            telemetry: DeviceSnapshot::default(),
+            status: "Ready".into(),
+        }
     }
 }
 
@@ -25,7 +36,6 @@ impl State {
         match msg {
             Msg::Toggle => self.on_toggle(),
             Msg::Collapse => self.on_collapse(),
-            Msg::DemoNote => self.on_demo_note(),
             Msg::PushNote(note) => self.on_push_note(note),
             Msg::DismissNote => self.on_dismiss_note(),
             other => self.update_rest(other),
@@ -34,13 +44,22 @@ impl State {
 
     fn update_rest(&mut self, msg: Msg) -> Intent {
         match msg {
+            Msg::NextPage => self.on_page(self.page + 1),
+            Msg::PrevPage => self.on_page(self.page.saturating_sub(1)),
+            Msg::SelectPage(idx) => self.on_page(idx),
             Msg::Media(action) => self.on_media(action),
             Msg::MediaResult(text) => self.on_media_result(text),
             Msg::TrackResult(track) => self.on_track_result(track),
-            Msg::SystemNote => Intent::SystemNote(Note::system()),
-            Msg::SystemNoteResult(text) => self.on_status(text),
+            Msg::TelemetryResult(snap) => self.on_telemetry(snap),
             _ => Intent::None,
         }
+    }
+
+    fn on_page(&mut self, idx: usize) -> Intent {
+        if idx < self.page_count {
+            self.page = idx;
+        }
+        Intent::None
     }
 
     fn on_toggle(&mut self) -> Intent {
@@ -57,12 +76,6 @@ impl State {
     fn on_collapse(&mut self) -> Intent {
         self.mode = Mode::Compact;
         Intent::None
-    }
-
-    fn on_demo_note(&mut self) -> Intent {
-        let note = Note::demo();
-        let _ = self.on_push_note(note.clone());
-        Intent::SystemNote(note)
     }
 
     fn on_push_note(&mut self, note: Note) -> Intent {
@@ -92,6 +105,11 @@ impl State {
 
     fn on_track_result(&mut self, track: Track) -> Intent {
         self.track = track;
+        Intent::None
+    }
+
+    fn on_telemetry(&mut self, snap: DeviceSnapshot) -> Intent {
+        self.telemetry = snap;
         Intent::None
     }
 

@@ -1,4 +1,4 @@
-use renabar_core::{MediaAction, Mode, PanelSize};
+use renabar_core::{DeviceSnapshot, MediaAction, Mode, PanelSize};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -13,10 +13,9 @@ pub enum UiError {
 pub enum ActionId {
     Toggle,
     Collapse,
-    DemoNote,
+    SelectPage(usize),
     DismissNote,
     Media(MediaAction),
-    SystemNote,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -60,6 +59,11 @@ pub struct ViewFrame {
     pub morph: f32,
     pub eq_phase: f32,
     pub marquee_phase: f32,
+    pub page: usize,
+    pub page_count: usize,
+    pub prev_page: usize,
+    pub swipe_progress: f32,
+    pub telemetry: DeviceSnapshot,
     pub buttons: Vec<ButtonSpec>,
 }
 

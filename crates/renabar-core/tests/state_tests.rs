@@ -18,15 +18,6 @@ fn collapse_returns_to_compact() {
 }
 
 #[test]
-fn demo_note_is_queued_and_posts_system_note() {
-    let mut state = State::default();
-    let intent = state.update(Msg::DemoNote);
-    assert_eq!(intent, Intent::SystemNote(Note::demo()));
-    assert_eq!(state.notes.len(), 1);
-    assert_eq!(state.mode, Mode::Expanded);
-}
-
-#[test]
 fn push_note_queues_and_expands_without_system_intent() {
     let mut state = State::default();
     let note = Note { title: "Slack".into(), body: "New message".into(), source: "Slack".into() };
@@ -40,9 +31,24 @@ fn dismiss_note_guards_empty_queue() {
     let mut state = State::default();
     assert_eq!(state.update(Msg::DismissNote), Intent::None);
     assert_eq!(state.status, "No notifications");
-    let _ = state.update(Msg::DemoNote);
+    let note = Note { title: "Mail".into(), body: "Ping".into(), source: "Mail".into() };
+    let _ = state.update(Msg::PushNote(note));
     let _ = state.update(Msg::DismissNote);
     assert!(state.notes.is_empty());
+}
+
+#[test]
+fn page_navigation_respects_bounds() {
+    let mut state = State::default();
+    assert_eq!(state.update(Msg::PrevPage), Intent::None);
+    assert_eq!(state.page, 0);
+    let _ = state.update(Msg::NextPage);
+    assert_eq!(state.page, 1);
+    let _ = state.update(Msg::SelectPage(4));
+    let _ = state.update(Msg::NextPage);
+    assert_eq!(state.page, 4);
+    let _ = state.update(Msg::SelectPage(0));
+    assert_eq!(state.page, 0);
 }
 
 #[test]

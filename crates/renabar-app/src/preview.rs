@@ -23,7 +23,7 @@ fn save_compact(dir: &str) -> Result<(), Box<dyn Error>> {
 
 fn save_expanded(dir: &str) -> Result<(), Box<dyn Error>> {
     let mut state = State::default();
-    let _ = state.update(Msg::DemoNote);
+    let _ = state.update(Msg::Toggle);
     let pixmap = render_preview(&state);
     let path = format!("{dir}/renabar-expanded.png");
     pixmap.save_png(&path)?;

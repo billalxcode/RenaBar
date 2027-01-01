@@ -6,7 +6,7 @@ use renabar_ui::{ActionId, NativeWindow, Painter, WgpuPainter, WindowPort, hit_t
 use std::error::Error;
 use std::time::{Duration, Instant};
 use tao::dpi::PhysicalPosition;
-use tao::event::{ElementState, Event, KeyEvent, MouseButton, WindowEvent};
+use tao::event::{ElementState, Event, KeyEvent, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoop, EventLoopBuilder, EventLoopWindowTarget};
 use tao::keyboard::KeyCode;
 
@@ -87,6 +87,39 @@ impl PeekState {
     }
 }
 
+struct SwipeState {
+    prev: usize,
+    current: usize,
+    progress: f32,
+    last_tick: Instant,
+    accum_x: f32,
+}
+
+impl SwipeState {
+    fn new() -> Self {
+        Self { prev: 0, current: 0, progress: 1.0, last_tick: Instant::now(), accum_x: 0.0 }
+    }
+
+    fn sync_page(&mut self, next: usize) {
+        if next != self.current {
+            self.prev = self.current;
+            self.current = next;
+            self.progress = 0.0;
+            self.last_tick = Instant::now();
+        }
+    }
+
+    fn is_animating(&self) -> bool {
+        self.progress < 1.0
+    }
+
+    fn step(&mut self) {
+        let dt = self.last_tick.elapsed().as_secs_f32().min(0.05);
+        self.last_tick = Instant::now();
+        self.progress = (self.progress + dt / 0.22).min(1.0);
+    }
+}
+
 pub struct Runtime {
     window: NativeWindow,
     painter: WgpuPainter,
@@ -97,6 +130,7 @@ pub struct Runtime {
     morph: MorphState,
     eq: EqState,
     peek: PeekState,
+    swipe: SwipeState,
     dirty: bool,
 }
 
@@ -114,13 +148,14 @@ impl Runtime {
         let painter = WgpuPainter::new(window.inner(), (size.width, size.height))?;
         let worker = WorkerHandle::spawn(production_ports(), event_loop.create_proxy());
         crate::feed::spawn(event_loop.create_proxy());
+        crate::telemetry::spawn(event_loop.create_proxy());
         Ok(Self::init(window, painter, worker, size))
     }
 
     fn init(window: NativeWindow, painter: WgpuPainter, worker: WorkerHandle, size: PanelSize) -> Self {
         let cursor = PhysicalPosition::new(0.0, 0.0);
-        let (morph, eq, peek) = (MorphState::new(), EqState::new(), PeekState::new());
-        Self { window, painter, state: State::default(), worker, cursor, size, morph, eq, peek, dirty: true }
+        let (morph, eq, peek, swipe) = (MorphState::new(), EqState::new(), PeekState::new(), SwipeState::new());
+        Self { window, painter, state: State::default(), worker, cursor, size, morph, eq, peek, swipe, dirty: true }
     }
 
     fn handle(&mut self, event: Event<Msg>, control: &mut ControlFlow) {
@@ -140,6 +175,7 @@ impl Runtime {
             WindowEvent::CursorMoved { position, .. } => self.cursor = position,
             WindowEvent::CursorEntered { .. } => self.peek.hovered = true,
             WindowEvent::CursorLeft { .. } => self.on_cursor_left(),
+            WindowEvent::MouseWheel { delta, phase, .. } => self.on_wheel(delta, phase),
             WindowEvent::MouseInput { state: ElementState::Pressed, button: MouseButton::Left, .. } => self.click(),
             WindowEvent::KeyboardInput { event, .. } => self.key(&event),
             _ => {}
@@ -158,6 +194,28 @@ impl Runtime {
         }
     }
 
+    fn on_wheel(&mut self, delta: MouseScrollDelta, phase: TouchPhase) {
+        if self.state.mode != Mode::Expanded || self.swipe.is_animating() {
+            return;
+        }
+        if matches!(phase, TouchPhase::Ended | TouchPhase::Cancelled) {
+            self.swipe.accum_x = 0.0;
+            return;
+        }
+        self.swipe.accum_x += wheel_dx(delta);
+        self.try_swipe_page();
+    }
+
+    fn try_swipe_page(&mut self) {
+        if self.swipe.accum_x <= -32.0 {
+            self.swipe.accum_x = 0.0;
+            self.apply_msg(Msg::NextPage);
+        } else if self.swipe.accum_x >= 32.0 {
+            self.swipe.accum_x = 0.0;
+            self.apply_msg(Msg::PrevPage);
+        }
+    }
+
     fn on_tick(&mut self, control: &mut ControlFlow) {
         if self.peek.should_collapse(self.state.mode) {
             self.peek.clear();
@@ -169,19 +227,32 @@ impl Runtime {
 
     fn next_control_flow(&mut self) -> ControlFlow {
         if self.morph.is_animating() {
-            if self.morph.step() {
-                self.set_window_size(PanelSize::COMPACT);
-            }
+            return self.step_morph();
+        }
+        if self.swipe.is_animating() {
+            self.swipe.step();
             self.dirty = true;
             return ControlFlow::WaitUntil(Instant::now() + FRAME_MS);
         }
         if self.tick_equalizer() {
             return ControlFlow::WaitUntil(Instant::now() + EQ_MS);
         }
+        self.idle_control_flow()
+    }
+
+    fn idle_control_flow(&self) -> ControlFlow {
         if self.peek.hovered {
             return ControlFlow::Wait;
         }
         self.peek.deadline.map_or(ControlFlow::Wait, ControlFlow::WaitUntil)
+    }
+
+    fn step_morph(&mut self) -> ControlFlow {
+        if self.morph.step() {
+            self.set_window_size(PanelSize::COMPACT);
+        }
+        self.dirty = true;
+        ControlFlow::WaitUntil(Instant::now() + FRAME_MS)
     }
 
     fn tick_equalizer(&mut self) -> bool {
@@ -217,12 +288,15 @@ impl Runtime {
         if event.state != ElementState::Pressed {
             return;
         }
-        let action = match event.physical_key {
-            KeyCode::Escape => ActionId::Collapse,
-            KeyCode::Space | KeyCode::Enter => ActionId::Toggle,
+        let msg = match event.physical_key {
+            KeyCode::Escape => Msg::Collapse,
+            KeyCode::Space | KeyCode::Enter => Msg::Toggle,
+            KeyCode::ArrowRight if self.state.mode == Mode::Expanded => Msg::NextPage,
+            KeyCode::ArrowLeft if self.state.mode == Mode::Expanded => Msg::PrevPage,
             _ => return,
         };
-        self.dispatch(action);
+        self.peek.clear();
+        self.apply_msg(msg);
     }
 
     fn dispatch(&mut self, action: ActionId) {
@@ -231,10 +305,12 @@ impl Runtime {
     }
 
     fn apply_msg(&mut self, msg: Msg) {
-        if matches!(msg, Msg::PushNote(_) | Msg::DemoNote) {
+        if matches!(msg, Msg::PushNote(_)) {
             self.peek.arm();
+            let _ = self.state.update(Msg::SelectPage(1));
         }
         let intent = self.state.update(msg);
+        self.swipe.sync_page(self.state.page);
         self.worker.send(intent);
         self.dirty = true;
         self.sync_size();
@@ -262,10 +338,20 @@ impl Runtime {
         frame.morph = self.morph.current;
         frame.eq_phase = self.eq.phase;
         frame.marquee_phase = self.eq.marquee;
+        frame.prev_page = self.swipe.prev;
+        frame.swipe_progress = self.swipe.progress;
         if self.morph.is_animating() {
             frame.size = PanelSize::EXPANDED;
         }
         let _ = self.painter.paint(&frame);
+    }
+}
+
+fn wheel_dx(delta: MouseScrollDelta) -> f32 {
+    match delta {
+        MouseScrollDelta::PixelDelta(p) => p.x as f32,
+        MouseScrollDelta::LineDelta(x, _) => x * 24.0,
+        _ => 0.0,
     }
 }
 
