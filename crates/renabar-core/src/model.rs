@@ -53,7 +53,7 @@ pub struct SystemStats {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct BtDevice {
     pub name: String,
-    pub battery_pct: u8,
+    pub battery_pct: Option<u8>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -65,6 +65,7 @@ pub struct AgendaItem {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct DeviceSnapshot {
     pub stats: SystemStats,
+    pub wifi: Option<String>,
     pub bluetooth: Vec<BtDevice>,
     pub agenda: Vec<AgendaItem>,
 }

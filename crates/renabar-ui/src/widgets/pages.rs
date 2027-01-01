@@ -25,10 +25,11 @@ fn draw_stat_ring(c: &mut Canvas, idx: usize, name: &str, val: &str, col: Rgb, f
 }
 
 pub fn paint_bluetooth_page(c: &mut Canvas, f: &ViewFrame) {
-    c.text_b("Bluetooth", EXP_PAD_X, EXP_PAD_Y, 15.0, INK);
+    c.text_b("Devices", EXP_PAD_X, EXP_PAD_Y, 15.0, INK);
+    paint_wifi_badge(c, f.telemetry.wifi.as_deref());
     let devs = &f.telemetry.bluetooth;
     if devs.is_empty() {
-        c.text_fit("No Bluetooth battery devices", EXP_PAD_X, 50.0, 13.0, SUB, content_width(EXP_W, EXP_PAD_X));
+        c.text_fit("No Bluetooth devices connected", EXP_PAD_X, 50.0, 13.0, SUB, content_width(EXP_W, EXP_PAD_X));
         return;
     }
     for (i, dev) in devs.iter().enumerate() {
@@ -36,11 +37,20 @@ pub fn paint_bluetooth_page(c: &mut Canvas, f: &ViewFrame) {
     }
 }
 
-fn draw_bt_row(c: &mut Canvas, idx: usize, name: &str, pct: u8) {
+fn paint_wifi_badge(c: &mut Canvas, wifi: Option<&str>) {
+    let (label, col) = match wifi {
+        Some(name) => (format!("Wi-Fi: {name}"), GREEN),
+        None => ("Wi-Fi: Off".into(), SUB),
+    };
+    c.text_r(&label, right_edge(EXP_W, EXP_PAD_X) - 36.0, EXP_PAD_Y + 2.0, 11.5, col);
+}
+
+fn draw_bt_row(c: &mut Canvas, idx: usize, name: &str, pct: Option<u8>) {
     let y = list_row_y(38.0, 30.0, idx);
     icon_tile(c, EXP_PAD_X, y, 24.0, TEAL);
-    c.text_fit(name, EXP_PAD_X + 34.0, y + 5.0, 12.5, INK, 240.0);
-    c.text_rb(&format!("{pct}%"), right_edge(EXP_W, EXP_PAD_X), y + 5.0, 12.5, GREEN);
+    c.text_fit(name, EXP_PAD_X + 34.0, y + 5.0, 12.5, INK, 220.0);
+    let (lbl, col) = pct.map_or_else(|| ("Connected".into(), BLUE_2), |p| (format!("{p}%"), GREEN));
+    c.text_rb(&lbl, right_edge(EXP_W, EXP_PAD_X), y + 5.0, 12.5, col);
 }
 
 pub fn paint_agenda_page(c: &mut Canvas, f: &ViewFrame) {

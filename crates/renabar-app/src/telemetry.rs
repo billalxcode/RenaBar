@@ -59,8 +59,33 @@ fn collect_fast(agenda: Vec<AgendaItem>) -> DeviceSnapshot {
         mem_pct: read_mem_pct(),
         disk_pct: run_cmd("df", &["-k", "/"]).as_deref().and_then(parse_disk).unwrap_or(0),
     };
-    let bt_raw = run_cmd("ioreg", &["-r", "-l", "-n", "AppleDeviceManagementHIDEventService"]).unwrap_or_default();
-    DeviceSnapshot { stats, bluetooth: parse_bt_ioreg(&bt_raw), agenda }
+    DeviceSnapshot { stats, wifi: read_wifi(), bluetooth: read_bluetooth(), agenda }
+}
+
+#[cfg(target_os = "macos")]
+fn read_wifi() -> Option<String> {
+    if let Some(ssid) = run_cmd("networksetup", &["-getairportnetwork", "en0"]).as_deref().and_then(parse_wifi_ssid) {
+        return Some(ssid);
+    }
+    if let Some(ip) = run_cmd("ipconfig", &["getifaddr", "en0"]).map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+    {
+        return Some(ip);
+    }
+    run_cmd("ifconfig", &["en0"]).as_deref().and_then(parse_ifconfig_active)
+}
+
+#[cfg(target_os = "macos")]
+fn read_bluetooth() -> Vec<BtDevice> {
+    let sp = run_cmd("system_profiler", &["SPBluetoothDataType"]).unwrap_or_default();
+    let mut devs = parse_bt_profiler(&sp);
+    let ioreg = run_cmd("ioreg", &["-r", "-l", "-n", "AppleDeviceManagementHIDEventService"]).unwrap_or_default();
+    for d in parse_bt_ioreg(&ioreg) {
+        if !devs.iter().any(|x| x.name == d.name) {
+            devs.push(d);
+        }
+    }
+    devs.truncate(3);
+    devs
 }
 
 fn run_cmd(prog: &str, args: &[&str]) -> Option<String> {
@@ -70,22 +95,42 @@ fn run_cmd(prog: &str, args: &[&str]) -> Option<String> {
 
 #[cfg(target_os = "macos")]
 fn read_cpu_pct() -> u8 {
-    let cores = run_cmd("sysctl", &["-n", "hw.ncpu"]).and_then(|s| s.trim().parse::<f32>().ok()).unwrap_or(1.0);
-    let ps = run_cmd("ps", &["-A", "-o", "%cpu"]).unwrap_or_default();
-    let total: f32 = ps.lines().skip(1).filter_map(|l| l.trim().parse::<f32>().ok()).sum();
-    (total / cores.max(1.0)).round().clamp(0.0, 100.0) as u8
+    run_cmd("top", &["-l", "1", "-n", "0", "-s", "0"]).as_deref().and_then(parse_top_cpu).unwrap_or(0)
 }
 
 #[cfg(target_os = "macos")]
 fn read_mem_pct() -> u8 {
     let total = run_cmd("sysctl", &["-n", "hw.memsize"]).and_then(|s| s.trim().parse::<f64>().ok()).unwrap_or(1.0);
     let vm = run_cmd("vm_stat", &[]).unwrap_or_default();
-    let active = vm_pages(&vm, "Pages active:") + vm_pages(&vm, "Pages wired down:");
-    let used = active * 16384.0;
-    ((used / total.max(1.0)) * 100.0).round().clamp(0.0, 100.0) as u8
+    parse_vm_mem(&vm, total)
 }
 
-#[cfg(target_os = "macos")]
+pub fn parse_top_cpu(raw: &str) -> Option<u8> {
+    let line = raw.lines().find(|l| l.contains("CPU usage:"))?;
+    let idle = line
+        .split(',')
+        .find(|part| part.contains("idle"))?
+        .split_whitespace()
+        .find_map(|tok| tok.strip_suffix('%'))?
+        .parse::<f32>()
+        .ok()?;
+    Some((100.0 - idle).round().clamp(0.0, 100.0) as u8)
+}
+
+pub fn parse_vm_mem(vm: &str, total_bytes: f64) -> u8 {
+    let page_bytes = vm_page_size(vm);
+    let pages = vm_pages(vm, "Pages active:")
+        + vm_pages(vm, "Pages wired down:")
+        + vm_pages(vm, "Pages occupied by compressor:");
+    ((pages * page_bytes / total_bytes.max(1.0)) * 100.0).round().clamp(0.0, 100.0) as u8
+}
+
+fn vm_page_size(vm: &str) -> f64 {
+    let first = vm.lines().next().unwrap_or("");
+    let pos = first.find("page size of ").map(|i| i + 13);
+    pos.and_then(|i| first[i..].split_whitespace().next()?.parse::<f64>().ok()).unwrap_or(16384.0)
+}
+
 fn vm_pages(vm: &str, label: &str) -> f64 {
     vm.lines()
         .find(|l| l.starts_with(label))
@@ -117,6 +162,51 @@ pub fn parse_disk(raw: &str) -> Option<u8> {
     None
 }
 
+pub fn parse_wifi_ssid(raw: &str) -> Option<String> {
+    let rest = raw.trim().strip_prefix("Current Wi-Fi Network:")?.trim();
+    (!rest.is_empty()).then(|| rest.to_string())
+}
+
+pub fn parse_ifconfig_active(raw: &str) -> Option<String> {
+    raw.lines().any(|l| l.trim() == "status: active").then(|| "Connected".into())
+}
+
+pub fn parse_bt_profiler(raw: &str) -> Vec<BtDevice> {
+    let mut out = Vec::new();
+    let lines = raw.lines().skip_while(|l| l.trim() != "Connected:").skip(1);
+    for line in lines {
+        let indent = line.len() - line.trim_start().len();
+        let trimmed = line.trim();
+        if indent <= 6 && trimmed.ends_with(':') {
+            break;
+        }
+        step_bt_line(trimmed, indent, &mut out);
+    }
+    out.truncate(3);
+    out
+}
+
+fn step_bt_line(trimmed: &str, indent: usize, out: &mut Vec<BtDevice>) {
+    if indent == 10
+        && let Some(name) = trimmed.strip_suffix(':')
+    {
+        out.push(BtDevice { name: name.into(), battery_pct: None });
+    } else if let Some(last) = out.last_mut()
+        && let Some(pct) = profiler_battery(trimmed)
+    {
+        last.battery_pct = Some(last.battery_pct.map_or(pct, |cur| cur.min(pct)));
+    }
+}
+
+fn profiler_battery(trimmed: &str) -> Option<u8> {
+    for key in ["Battery Level:", "Left Battery Level:", "Right Battery Level:"] {
+        if let Some(rest) = trimmed.strip_prefix(key) {
+            return rest.trim().strip_suffix('%')?.parse::<u8>().ok().map(|p| p.min(100));
+        }
+    }
+    None
+}
+
 pub fn parse_bt_ioreg(raw: &str) -> Vec<BtDevice> {
     let mut devices = Vec::new();
     let mut name: Option<String> = None;
@@ -126,7 +216,7 @@ pub fn parse_bt_ioreg(raw: &str) -> Vec<BtDevice> {
         } else if let Some(pct) = int_value(line, "\"BatteryPercent\" = ")
             && let Some(n) = name.take()
         {
-            devices.push(BtDevice { name: n, battery_pct: pct.min(100) });
+            devices.push(BtDevice { name: n, battery_pct: Some(pct.min(100)) });
         }
     }
     devices.truncate(3);
@@ -163,13 +253,20 @@ mod tests {
         assert_eq!(parse_battery(" -InternalBattery-0 (id=1)\t84%; discharging;"), Some(84));
         assert_eq!(parse_battery("Now drawing from 'AC Power'"), None);
         assert_eq!(parse_disk("Fs 1024 Used Avail Cap\n/dev/disk3 100 42 58 42% /"), Some(42));
+        assert_eq!(parse_top_cpu("CPU usage: 12.5% user, 7.5% sys, 80.0% idle"), Some(20));
+        let vm = "Mach Virtual Memory Statistics: (page size of 4096 bytes)\nPages active: 1000.\nPages wired down: 500.\nPages occupied by compressor: 500.\n";
+        assert_eq!(parse_vm_mem(vm, 16_384_000.0), 50);
     }
 
     #[test]
     fn parses_bt_and_agenda() {
         let bt = "  \"Product\" = \"Magic Keyboard\"\n  \"BatteryPercent\" = 91\n";
-        assert_eq!(parse_bt_ioreg(bt), vec![BtDevice { name: "Magic Keyboard".into(), battery_pct: 91 }]);
-        let ag = "Standup\t09:30\nDesign Review\t14:00";
-        assert_eq!(parse_agenda(ag).len(), 2);
+        assert_eq!(parse_bt_ioreg(bt), vec![BtDevice { name: "Magic Keyboard".into(), battery_pct: Some(91) }]);
+        let sp = "Bluetooth:\n      Connected:\n          AirPods Pro:\n              Left Battery Level: 85%\n              Right Battery Level: 90%\n          Sony WH:\n              Address: AA:BB\n      Not Connected:\n";
+        let devs = parse_bt_profiler(sp);
+        assert_eq!(devs[0], BtDevice { name: "AirPods Pro".into(), battery_pct: Some(85) });
+        assert_eq!(devs[1], BtDevice { name: "Sony WH".into(), battery_pct: None });
+        assert_eq!(parse_wifi_ssid("Current Wi-Fi Network: Office5G"), Some("Office5G".into()));
+        assert_eq!(parse_agenda("Standup\t09:30\nReview\t14:00").len(), 2);
     }
 }
