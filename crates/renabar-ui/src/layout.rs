@@ -62,25 +62,25 @@ fn fill_note(frame: &mut ViewFrame, state: &State) {
 }
 
 fn expanded_buttons(state: &State) -> Vec<ButtonSpec> {
-    let mut items = vec![button(ActionId::Collapse, "×", 320.0, 12.0, 28.0, 28.0, false)];
+    let mut items = vec![button(ActionId::Collapse, "×", 352.0, 20.0, 28.0, 28.0, false)];
     items.push(note_action(state));
     items.extend(media_buttons(state.track.playing));
-    items.push(button(ActionId::SystemNote, "Notifikasi OS", 214.0, 174.0, 130.0, 30.0, false));
+    items.push(button(ActionId::SystemNote, "Notifikasi OS", 24.0, 140.0, 132.0, 36.0, false));
     items
 }
 
 fn note_action(state: &State) -> ButtonSpec {
     if state.notes.is_empty() {
-        return button(ActionId::DemoNote, "Demo notifikasi", 105.0, 55.0, 150.0, 34.0, true);
+        return button(ActionId::DemoNote, "Demo notifikasi", 96.0, 58.0, 136.0, 28.0, true);
     }
-    button(ActionId::DismissNote, "×", 316.0, 54.0, 24.0, 24.0, false)
+    button(ActionId::DismissNote, "×", 318.0, 20.0, 28.0, 28.0, false)
 }
 
 fn media_buttons(playing: bool) -> [ButtonSpec; 3] {
     let icon = if playing { "❚❚" } else { "▶" };
     [
-        button(ActionId::Media(MediaAction::Previous), "◀◀", 96.0, 124.0, 46.0, 44.0, false),
-        button(ActionId::Media(MediaAction::Toggle), icon, 154.0, 124.0, 52.0, 44.0, true),
-        button(ActionId::Media(MediaAction::Next), "▶▶", 218.0, 124.0, 46.0, 44.0, false),
+        button(ActionId::Media(MediaAction::Previous), "◀◀", 206.0, 136.0, 44.0, 44.0, false),
+        button(ActionId::Media(MediaAction::Toggle), icon, 262.0, 134.0, 48.0, 48.0, true),
+        button(ActionId::Media(MediaAction::Next), "▶▶", 322.0, 136.0, 44.0, 44.0, false),
     ]
 }
