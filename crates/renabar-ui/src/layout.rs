@@ -1,4 +1,5 @@
 use crate::port::{ActionId, ButtonSpec, Rect, ViewFrame};
+use crate::widgets::math::{dot_center_x, right_edge};
 use crate::widgets::theme::*;
 use renabar_core::{MediaAction, Mode, PanelSize, State};
 
@@ -100,14 +101,14 @@ fn dot_buttons(count: usize) -> Vec<ButtonSpec> {
     let y = EXP_H - 19.0;
     (0..count)
         .map(|i| {
-            let cx = EXP_W / 2.0 + (i as f32 - count as f32 / 2.0) * 12.0 + 6.0;
+            let cx = dot_center_x(EXP_W / 2.0, count, i, 12.0);
             button(ActionId::SelectPage(i), "", cx - 7.0, y, 14.0, 14.0, false)
         })
         .collect()
 }
 
 fn media_buttons(playing: bool) -> [ButtonSpec; 3] {
-    let center_x = (MEDIA_COL_X + EXP_W - EXP_PAD_X) / 2.0;
+    let center_x = (MEDIA_COL_X + right_edge(EXP_W, EXP_PAD_X)) / 2.0;
     let tog_x = center_x - MEDIA_LG / 2.0;
     let prev_x = tog_x - 14.0 - MEDIA_SM;
     let next_x = tog_x + MEDIA_LG + 14.0;

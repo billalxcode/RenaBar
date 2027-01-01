@@ -9,6 +9,7 @@ mod components;
 mod gallery;
 mod icons;
 mod live;
+pub(crate) mod math;
 mod pages;
 pub(crate) mod theme;
 

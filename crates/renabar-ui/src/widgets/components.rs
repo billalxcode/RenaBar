@@ -1,6 +1,7 @@
 //! Reusable card components in the reference visual language.
 
 use super::canvas::Canvas;
+use super::math::dot_center_x;
 use super::theme::*;
 
 /// Paints the soft shadow stack and the black rounded card surface.
@@ -81,7 +82,7 @@ pub fn avatar(c: &mut Canvas, cx: f32, cy: f32, r: f32, a: Rgb, b: Rgb, initials
 
 pub fn dots(c: &mut Canvas, cx: f32, y: f32, count: usize, active: usize) {
     for i in 0..count {
-        let x = cx + (i as f32 - count as f32 / 2.0) * 12.0 + 6.0;
+        let x = dot_center_x(cx, count, i, 12.0);
         let color = if i == active { INK } else { FAINT };
         c.circle(x, y, 3.0, color);
     }

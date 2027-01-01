@@ -3,6 +3,7 @@
 use super::canvas::Canvas;
 use super::components::{dots, icon_tile, progress_bar};
 use super::icons;
+use super::math::{center_x, ease_out_cubic, eq_bar_height, lerp, ratio, right_edge};
 use super::theme::*;
 use crate::port::{ActionId, ButtonSpec, ViewFrame};
 use crate::text::TextRenderer;
@@ -28,7 +29,7 @@ fn render_swipe(f: &ViewFrame, text: &mut TextRenderer, w: u32, h: u32) -> Pixma
     let next_pm = page_pixmap(f, f.page, text, w, h);
     let mut c = Canvas::new(text, w, h, RENDER_SCALE);
     paint_expanded_shell(&mut c, f.size.width as f32, f.size.height as f32);
-    let (e, dir) = (1.0 - (1.0 - f.swipe_progress).powi(3), swipe_dir(f));
+    let (e, dir) = (ease_out_cubic(f.swipe_progress), swipe_dir(f));
     c.draw_pixmap(&prev_pm, -dir * e * EXP_W, 0.0, EXP_W, EXP_H);
     c.draw_pixmap(&next_pm, dir * (1.0 - e) * EXP_W, 0.0, EXP_W, EXP_H);
     paint_chrome(&mut c, f);
@@ -63,11 +64,11 @@ fn paint_frame(c: &mut Canvas, f: &ViewFrame) {
 }
 
 fn morph_shell(c: &mut Canvas, t: f32) {
-    let e = 1.0 - (1.0 - t).powi(3);
-    let w = COMPACT_W + (EXP_W - COMPACT_W) * e;
-    let h = COMPACT_H + (EXP_H - COMPACT_H) * e;
-    let r = COMPACT_R + (EXP_R - COMPACT_R) * e;
-    let x = (EXP_W - w) / 2.0;
+    let e = ease_out_cubic(t);
+    let w = lerp(COMPACT_W, EXP_W, e);
+    let h = lerp(COMPACT_H, EXP_H, e);
+    let r = lerp(COMPACT_R, EXP_R, e);
+    let x = center_x(EXP_W, w);
     c.fill_rect(x + 1.0, 0.0, w - 2.0, (h / 2.0).min(r), BLACK);
     c.rrect(x + 1.0, 0.0, w - 2.0, h - 1.0, r, BLACK);
     c.rrect_stroke(x + 1.0, -r, w - 2.0, h + r - 1.0, r, BORDER, 1.0);
@@ -98,8 +99,7 @@ fn compact_indicator(c: &mut Canvas, f: &ViewFrame) {
 
 fn equalizer(c: &mut Canvas, cx: f32, cy: f32, phase: f32) {
     for (i, off) in [0.0_f32, 2.1, 4.2].iter().enumerate() {
-        let wave = (phase + off).sin() * 0.5 + 0.5;
-        let h = 4.0 + 9.0 * wave;
+        let h = eq_bar_height(phase, *off, 4.0, 13.0);
         let x = cx - 8.0 + i as f32 * 7.0;
         c.rrect(x, cy - h / 2.0, 4.0, h, 2.0, GREEN);
     }
@@ -169,14 +169,11 @@ fn paint_media_meta(c: &mut Canvas, f: &ViewFrame) {
 }
 
 fn paint_media_progress(c: &mut Canvas, f: &ViewFrame) {
-    let w = EXP_W - MEDIA_COL_X - EXP_PAD_X;
-    let frac = match (f.elapsed_secs, f.duration_secs) {
-        (Some(e), Some(d)) if d > 0 => (e as f32 / d as f32).clamp(0.0, 1.0),
-        _ => 0.0,
-    };
+    let w = right_edge(EXP_W, EXP_PAD_X) - MEDIA_COL_X;
+    let frac = ratio(f.elapsed_secs.unwrap_or(0), f.duration_secs.unwrap_or(0));
     progress_bar(c, MEDIA_COL_X, EXP_PAD_Y + 44.0, w, 5.0, frac, INK);
     c.text(&fmt_time(f.elapsed_secs), MEDIA_COL_X, EXP_PAD_Y + 53.0, 10.5, SUB);
-    c.text_r(&fmt_time(f.duration_secs), EXP_W - EXP_PAD_X, EXP_PAD_Y + 53.0, 10.5, SUB);
+    c.text_r(&fmt_time(f.duration_secs), right_edge(EXP_W, EXP_PAD_X), EXP_PAD_Y + 53.0, 10.5, SUB);
 }
 
 fn fmt_time(secs: Option<u32>) -> String {
