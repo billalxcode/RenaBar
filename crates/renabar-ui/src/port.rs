@@ -55,6 +55,8 @@ pub struct ViewFrame {
     pub track_line: String,
     pub status: String,
     pub playing: bool,
+    pub morph: f32,
+    pub eq_phase: f32,
     pub buttons: Vec<ButtonSpec>,
 }
 

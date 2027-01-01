@@ -1,13 +1,66 @@
 use crate::controller::map_action;
 use crate::wiring::production_ports;
 use crate::worker::WorkerHandle;
-use renabar_core::{Msg, PanelSize, State};
+use renabar_core::{Mode, Msg, PanelSize, State};
 use renabar_ui::{ActionId, NativeWindow, Painter, WgpuPainter, WindowPort, hit_test, view_frame};
 use std::error::Error;
+use std::time::{Duration, Instant};
 use tao::dpi::PhysicalPosition;
 use tao::event::{ElementState, Event, KeyEvent, MouseButton, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoop, EventLoopBuilder, EventLoopWindowTarget};
 use tao::keyboard::KeyCode;
+
+const FRAME_MS: Duration = Duration::from_millis(16);
+const EQ_MS: Duration = Duration::from_millis(66);
+
+struct MorphState {
+    current: f32,
+    target: f32,
+    last_tick: Instant,
+}
+
+impl MorphState {
+    fn new() -> Self {
+        Self { current: 0.0, target: 0.0, last_tick: Instant::now() }
+    }
+
+    fn set_target(&mut self, next: f32) {
+        if (self.target - next).abs() > 0.01 {
+            self.target = next;
+            self.last_tick = Instant::now();
+        }
+    }
+
+    fn is_animating(&self) -> bool {
+        (self.current - self.target).abs() > 0.005
+    }
+
+    fn step(&mut self) -> bool {
+        let dt = self.last_tick.elapsed().as_secs_f32().min(0.05);
+        self.last_tick = Instant::now();
+        let step = dt / 0.24;
+        self.current = move_toward(self.current, self.target, step);
+        !self.is_animating() && self.target == 0.0
+    }
+}
+
+fn move_toward(cur: f32, target: f32, step: f32) -> f32 {
+    if (cur - target).abs() <= step {
+        return target;
+    }
+    if cur < target { cur + step } else { cur - step }
+}
+
+struct EqState {
+    phase: f32,
+    last_tick: Instant,
+}
+
+impl EqState {
+    fn new() -> Self {
+        Self { phase: 0.0, last_tick: Instant::now() }
+    }
+}
 
 pub struct Runtime {
     window: NativeWindow,
@@ -16,6 +69,8 @@ pub struct Runtime {
     worker: WorkerHandle,
     cursor: PhysicalPosition<f64>,
     size: PanelSize,
+    morph: MorphState,
+    eq: EqState,
     dirty: bool,
 }
 
@@ -37,15 +92,9 @@ impl Runtime {
     }
 
     fn init(window: NativeWindow, painter: WgpuPainter, worker: WorkerHandle, size: PanelSize) -> Self {
-        Self {
-            window,
-            painter,
-            state: State::default(),
-            worker,
-            cursor: PhysicalPosition::new(0.0, 0.0),
-            size,
-            dirty: true,
-        }
+        let cursor = PhysicalPosition::new(0.0, 0.0);
+        let (morph, eq, state) = (MorphState::new(), EqState::new(), State::default());
+        Self { window, painter, state, worker, cursor, size, morph, eq, dirty: true }
     }
 
     fn handle(&mut self, event: Event<Msg>, control: &mut ControlFlow) {
@@ -53,7 +102,7 @@ impl Runtime {
             Event::WindowEvent { event, .. } => self.window_event(event, control),
             Event::UserEvent(msg) => self.apply_msg(msg),
             Event::RedrawRequested(_) => self.redraw(),
-            Event::MainEventsCleared => self.request_if_dirty(),
+            Event::MainEventsCleared => self.on_tick(control),
             _ => {}
         }
     }
@@ -72,6 +121,33 @@ impl Runtime {
     fn on_resize(&mut self, width: u32, height: u32) {
         self.painter.resize_physical(width, height);
         self.dirty = true;
+    }
+
+    fn on_tick(&mut self, control: &mut ControlFlow) {
+        if self.morph.is_animating() {
+            if self.morph.step() {
+                self.set_window_size(PanelSize::COMPACT);
+            }
+            self.dirty = true;
+            *control = ControlFlow::WaitUntil(Instant::now() + FRAME_MS);
+        } else if self.tick_equalizer() {
+            *control = ControlFlow::WaitUntil(Instant::now() + EQ_MS);
+        } else {
+            *control = ControlFlow::Wait;
+        }
+        self.request_if_dirty();
+    }
+
+    fn tick_equalizer(&mut self) -> bool {
+        if !self.state.track.playing || self.state.mode != Mode::Compact {
+            return false;
+        }
+        if self.eq.last_tick.elapsed() >= EQ_MS {
+            self.eq.phase = (self.eq.phase + 0.35) % std::f32::consts::TAU;
+            self.eq.last_tick = Instant::now();
+            self.dirty = true;
+        }
+        true
     }
 
     fn request_if_dirty(&self) {
@@ -114,7 +190,14 @@ impl Runtime {
     }
 
     fn sync_size(&mut self) {
-        let next = self.state.size();
+        let expanded = self.state.mode == Mode::Expanded;
+        self.morph.set_target(if expanded { 1.0 } else { 0.0 });
+        if expanded {
+            self.set_window_size(PanelSize::EXPANDED);
+        }
+    }
+
+    fn set_window_size(&mut self, next: PanelSize) {
         if next == self.size {
             return;
         }
@@ -124,7 +207,12 @@ impl Runtime {
 
     fn redraw(&mut self) {
         self.dirty = false;
-        let frame = view_frame(&self.state);
+        let mut frame = view_frame(&self.state);
+        frame.morph = self.morph.current;
+        frame.eq_phase = self.eq.phase;
+        if self.morph.is_animating() {
+            frame.size = PanelSize::EXPANDED;
+        }
         let _ = self.painter.paint(&frame);
     }
 }

@@ -16,11 +16,30 @@ pub fn render_live(frame: &ViewFrame, text: &mut TextRenderer) -> Pixmap {
     let w = (frame.size.width as f32 * RENDER_SCALE) as u32;
     let h = (frame.size.height as f32 * RENDER_SCALE) as u32;
     let mut c = Canvas::new(text, w, h, RENDER_SCALE);
-    match frame.mode {
-        Mode::Compact => compact(&mut c, frame),
-        Mode::Expanded => expanded(&mut c, frame),
-    }
+    paint_frame(&mut c, frame);
     c.take()
+}
+
+fn paint_frame(c: &mut Canvas, f: &ViewFrame) {
+    if f.morph > 0.01 && f.morph < 0.99 {
+        morph_shell(c, f.morph);
+        return;
+    }
+    match f.mode {
+        Mode::Compact => compact(c, f),
+        Mode::Expanded => expanded(c, f),
+    }
+}
+
+fn morph_shell(c: &mut Canvas, t: f32) {
+    let e = 1.0 - (1.0 - t).powi(3);
+    let w = 220.0 + (400.0 - 220.0) * e;
+    let h = 36.0 + (200.0 - 36.0) * e;
+    let r = 14.0 + (38.0 - 14.0) * e;
+    let x = (400.0 - w) / 2.0;
+    c.fill_rect(x + 1.0, 0.0, w - 2.0, (h / 2.0).min(r), BLACK);
+    c.rrect(x + 1.0, 0.0, w - 2.0, h - 1.0, r, BLACK);
+    c.rrect_stroke(x + 1.0, -r, w - 2.0, h + r - 1.0, r, BORDER, 1.0);
 }
 
 fn compact(c: &mut Canvas, f: &ViewFrame) {
@@ -35,7 +54,7 @@ fn compact(c: &mut Canvas, f: &ViewFrame) {
 
 fn compact_indicator(c: &mut Canvas, f: &ViewFrame) {
     if f.playing {
-        equalizer(c, 22.0, 18.0);
+        equalizer(c, 22.0, 18.0, f.eq_phase);
         return;
     }
     if f.has_note() {
@@ -43,11 +62,12 @@ fn compact_indicator(c: &mut Canvas, f: &ViewFrame) {
     }
 }
 
-fn equalizer(c: &mut Canvas, cx: f32, cy: f32) {
-    let bars = [6.0, 11.0, 8.0];
-    for (i, h) in bars.iter().enumerate() {
+fn equalizer(c: &mut Canvas, cx: f32, cy: f32, phase: f32) {
+    for (i, off) in [0.0_f32, 2.1, 4.2].iter().enumerate() {
+        let wave = (phase + off).sin() * 0.5 + 0.5;
+        let h = 4.0 + 9.0 * wave;
         let x = cx - 8.0 + i as f32 * 7.0;
-        c.rrect(x, cy - h / 2.0, 4.0, *h, 2.0, GREEN);
+        c.rrect(x, cy - h / 2.0, 4.0, h, 2.0, GREEN);
     }
 }
 
